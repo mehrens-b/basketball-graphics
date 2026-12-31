@@ -431,7 +431,7 @@
      */
     const urlParams = new URLSearchParams(window.location.search);
     const DATA_SOURCE_URL = urlParams.get('data') || './data.json';
-    const POLL_INTERVAL_MS = 1000;
+    const POLL_INTERVAL_MS = 100;
 
     /**
      * =========================================================================
@@ -443,7 +443,7 @@
      * If `logo` is empty or fails to load, a clean SVG monogram renders automatically.
      */
     const TEAM_REGISTRY = {
-      UARK: {
+      UAFS: {
         name: "Arkansas–Fort Smith",
         abbr: "UAFS",
         color: "#002F6C",
