@@ -3,1190 +3,1454 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MSSU Lions Basketball Scorebug — Broadcast Overlay</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <title>Broadcast Basketball Score Bug (Web Components)</title>
+  <!-- Crisp Broadcast Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    :root {
+      --bg-mode: transparent;
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
-      min-height: 100vh;
+      padding: 0;
     }
 
-    /* Default completely transparent background for OBS Browser Source */
-    html, body.bg-transparent {
-      background: transparent !important;
-      background-color: transparent !important;
-    }
-
-    /* Preview backdrop modes for testing outside OBS */
-    .bg-studio {
-      background: radial-gradient(circle at 50% 0%, #262a33 0%, #14171c 65%, #0c0e12 100%) !important;
-    }
-    .bg-chroma {
-      background-color: #00ff00 !important;
-    }
-    .bg-white-solid {
-      background-color: #ffffff !important;
-    }
-    .bg-chroma {
-      background-color: #00ff00;
-    }
-    .bg-checker {
-      background-color: #e5e7eb;
-      background-image:
-        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
-        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
-        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
-      background-size: 20px 20px;
-      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-    }
-    .bg-white-solid {
-      background-color: #ffffff;
-    }
-
-    /* ESPN-style metallic broadcast scorebug */
-    .scorebug-outer {
-      box-shadow:
-        0 10px 28px rgba(0, 0, 0, 0.45),
-        0 2px 4px rgba(0, 0, 0, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.4);
-      background: linear-gradient(180deg, #6b7075 0%, #4d5156 100%);
-      border: 1px solid #3c3f44;
-      border-radius: 3px;
-      padding: 2px;
+    html, body {
+      width: 100%;
+      height: 100%;
       overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: transparent;
+      color: #f8fafc;
+      transition: background 0.3s ease;
     }
 
-    .scorebug-panel {
-      background: linear-gradient(180deg, #fdfdfe 0%, #f1f2f4 55%, #e5e7eb 100%);
+    /* Background Preview Modes (Disabled automatically when ?obs=true) */
+    body.bg-transparent {
+      background: transparent;
+    }
+    body.bg-grid {
+      background-color: #111827;
+      background-image:
+        linear-gradient(45deg, #1f2937 25%, transparent 25%),
+        linear-gradient(-45deg, #1f2937 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1f2937 75%),
+        linear-gradient(-45deg, transparent 75%, #1f2937 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    body.bg-chroma {
+      background: #00b140;
+    }
+    body.bg-court {
+      background:
+        radial-gradient(circle at 50% 40%, rgba(251, 146, 60, 0.22), transparent 55%),
+        linear-gradient(135deg, #0f172a 0%, #1e293b 45%, #334155 100%);
     }
 
-    .scorebug-divider {
-      background: linear-gradient(180deg, #c9cdd2 0%, #9ca3af 50%, #c9cdd2 100%);
+    /* Stage Positioning for Score Bug */
+    .broadcast-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 42px;
+      padding-left: 16px;
+      padding-right: 16px;
+      pointer-events: none;
     }
 
-    .scorebug-ticker {
-      background: linear-gradient(180deg, #4b4e52 0%, #3a3d40 100%);
-      border-top: 1px solid #2e3033;
-      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.65);
+    /* Compact floating toggle pill for Debug Drawer */
+    .drawer-toggle-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: all 0.2s ease;
+      pointer-events: auto;
+    }
+    .drawer-toggle-btn:hover {
+      background: rgba(30, 41, 59, 0.96);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+    .status-dot.fallback {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
     }
 
-    .timeout-dash {
-      height: 4px;
-      border-radius: 1px;
-      transition: background-color 0.2s ease, opacity 0.2s ease;
+    /* Collapsible Control / Debug Drawer */
+    .control-drawer {
+      position: fixed;
+      top: 60px;
+      right: 16px;
+      bottom: 16px;
+      width: min(390px, calc(100vw - 32px));
+      z-index: 999;
+      background: rgba(9, 13, 22, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(0);
+      opacity: 1;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      pointer-events: auto;
+    }
+    .control-drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
     }
 
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+    /* Hide all debug UI in OBS mode (?obs=true) */
+    body.obs-mode .drawer-toggle-btn,
+    body.obs-mode .control-drawer {
+      display: none !important;
     }
 
-    /* Subtle pulse for active timeout ticker */
-    @keyframes timeoutPulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.72; }
+    .drawer-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    .timeout-active {
-      animation: timeoutPulse 1.4s ease-in-out infinite;
+    .drawer-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+    .drawer-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .drawer-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(30, 41, 59, 0.7);
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .ctrl-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    .ctrl-btn.danger {
+      background: rgba(185, 28, 28, 0.35);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+    .ctrl-btn.danger:hover {
+      background: rgba(220, 38, 38, 0.55);
+    }
+    .ctrl-btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .ctrl-btn.primary:hover {
+      background: #0369a1;
+    }
+
+    .ctrl-select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+    .ctrl-select:focus {
+      border-color: #38bdf8;
+    }
+
+    .json-editor {
+      width: 100%;
+      min-height: 210px;
+      resize: vertical;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(2, 6, 23, 0.9);
+      color: #a5f3fc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      padding: 10px;
+      outline: none;
+    }
+    .json-editor:focus {
+      border-color: #38bdf8;
+    }
+    .json-status {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .json-status.err {
+      color: #f87171;
+    }
+    .json-status.ok {
+      color: #4ade80;
+    }
+
+    .hotkey-hint {
+      font-size: 10px;
+      color: #64748b;
+      text-align: center;
+      padding: 10px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hotkey-hint kbd {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #cbd5e1;
+      font-family: ui-monospace, monospace;
     }
   </style>
 </head>
-<body class="bg-transparent text-slate-100 transition-colors duration-300" id="appBody">
+<body class="bg-court">
 
-  <!-- Toast Message Box (no alert/confirm) -->
-  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-lg bg-slate-900/95 border border-slate-700 px-4 py-3 text-sm text-white shadow-2xl">
-    <div id="toastMsg"></div>
+  <!-- Broadcast Stage -->
+  <div class="broadcast-stage">
+    <basketball-scorebug id="scorebug"></basketball-scorebug>
   </div>
 
-  <!-- Top Utility Bar (hidden in Broadcast Mode) -->
-  <header id="topBar" class="w-full max-w-6xl mx-auto px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
-      <div class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></div>
-      <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
-        MSSU Lions Basketball Scorebug
-      </h1>
-      <span class="hidden sm:inline-block text-xs px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700">
-        AS5-Basketball.json
-      </span>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <!-- Background Mode Switcher -->
-      <div class="flex items-center rounded-lg bg-slate-900/90 p-1 border border-slate-700 text-xs">
-        <button data-bg="bg-transparent" class="bg-btn px-2.5 py-1 rounded font-medium bg-slate-700 text-white" title="Transparent (OBS Default)">Transparent</button>
-        <button data-bg="bg-studio" class="bg-btn px-2.5 py-1 rounded font-medium text-slate-300 hover:text-white" title="Dark Studio Preview">Studio</button>
-        <button data-bg="bg-chroma" class="bg-btn px-2.5 py-1 rounded font-medium text-slate-300 hover:text-white" title="Chroma Key Green #00FF00">Chroma</button>
-        <button data-bg="bg-white-solid" class="bg-btn px-2.5 py-1 rounded font-medium text-slate-300 hover:text-white" title="Solid White">White</button>
-      </div>
-
-      <button id="toggleFoulsBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition">
-        Fouls: Shown
-      </button>
-
-      <button id="broadcastModeBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition" title="Hide controls (Hotkey: H)">
-        Broadcast Mode (H)
-      </button>
-    </div>
-  </header>
-
-  <!-- Floating Restore Button (only visible in Broadcast Mode) -->
-  <button id="exitBroadcastBtn" class="hidden fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-600 backdrop-blur transition">
-    Show Controls (H)
+  <!-- Floating Toggle Button -->
+  <button id="drawerToggle" class="drawer-toggle-btn" title="Toggle Broadcast Controls (H)">
+    <span id="feedDot" class="status-dot fallback"></span>
+    <span>Controls</span>
   </button>
 
-  <!-- SCOREBUG STAGE -->
-  <main class="w-full flex flex-col items-center justify-center px-3 sm:px-6 pt-8 pb-6 sm:pt-12 sm:pb-10">
-    <div id="scorebugScaleWrapper" class="w-full max-w-[920px] flex justify-center">
-
-      <!-- OUTER ESPN-STYLE HORIZONTAL BAR -->
-      <div class="scorebug-outer w-full select-none">
-        <!-- Main Row -->
-        <div class="flex flex-row items-stretch w-full min-h-[54px] sm:min-h-[60px]">
-
-          <!-- LEFT: HOME TEAM (ALWAYS MISSOURI SOUTHERN STATE UNIVERSITY LIONS) -->
-          <div class="flex flex-row items-stretch flex-1 min-w-0 scorebug-panel">
-            <!-- Logo Square Badge -->
-            <div id="homeBadge" class="w-[52px] sm:w-[62px] shrink-0 flex items-center justify-center p-1.5 relative overflow-hidden" style="background-color: #00693E;">
-              <img id="homeLogoImg" alt="MSSU Lions" class="w-full h-full object-contain hidden" />
-              <div id="homeLogoFallback" class="w-full h-full flex items-center justify-center">
-                <!-- Crisp geometric MSSU Lion / Monogram SVG fallback -->
-                <svg viewBox="0 0 64 64" class="w-10 h-10 sm:w-11 sm:h-11" xmlns="http://www.w3.org/2000/svg">
-                  <polygon points="32,4 56,16 56,42 32,60 8,42 8,16" fill="#004f2f" stroke="#F5CF47" stroke-width="3" />
-                  <path d="M20 22 L32 14 L44 22 L40 34 L32 42 L24 34 Z" fill="#F5CF47" opacity="0.95" />
-                  <text x="32" y="51" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-weight="900" font-size="11" letter-spacing="0.5">MSSU</text>
-                </svg>
-              </div>
-            </div>
-
-            <!-- Team Name + Rank + Timeout Dashes + Fouls -->
-            <div class="flex flex-col justify-center flex-1 min-w-0 px-2.5 sm:px-3.5 py-1">
-              <div class="flex items-baseline gap-1.5 min-w-0">
-                <span id="homeRankDisplay" class="text-sm sm:text-base font-bold text-slate-500 tabular-nums leading-none"></span>
-                <span id="homeNameDisplay" class="text-base sm:text-[21px] font-extrabold tracking-tight text-slate-800 truncate leading-tight">
-                  Missouri Southern
-                </span>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-1">
-                <!-- 4 Timeout Dashes -->
-                <div class="flex items-center gap-1" id="homeTimeoutDashes" aria-label="Home timeouts remaining">
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                </div>
-                <!-- Compact Fouls Badge -->
-                <span id="homeFoulsBadge" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-500 tabular-nums">
-                  F: <span id="homeFoulsDisplay">-</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Home Score -->
-            <div class="flex items-center justify-end pr-3 sm:pr-4 pl-1 shrink-0">
-              <span id="homeScoreDisplay" class="text-3xl sm:text-[38px] font-black text-[#1A1A1A] tabular-nums leading-none tracking-tight">
-                0
-              </span>
-            </div>
-          </div>
-
-          <!-- Vertical Divider -->
-          <div class="w-[1px] scorebug-divider shrink-0"></div>
-
-          <!-- MIDDLE: GUEST TEAM (SELECTABLE MIAA OPPONENT) -->
-          <div class="flex flex-row items-stretch flex-1 min-w-0 scorebug-panel">
-            <!-- Logo Square Badge -->
-            <div id="guestBadge" class="w-[52px] sm:w-[62px] shrink-0 flex items-center justify-center p-1.5 relative overflow-hidden" style="background-color: #9E1B32;">
-              <img id="guestLogoImg" alt="Guest Team" class="w-full h-full object-contain hidden" />
-              <div id="guestLogoFallback" class="w-full h-full flex items-center justify-center text-white font-black text-lg tracking-tight">
-                PSU
-              </div>
-            </div>
-
-            <!-- Team Name + Rank + Timeout Dashes + Fouls -->
-            <div class="flex flex-col justify-center flex-1 min-w-0 px-2.5 sm:px-3.5 py-1">
-              <div class="flex items-baseline gap-1.5 min-w-0">
-                <span id="guestRankDisplay" class="text-sm sm:text-base font-bold text-slate-500 tabular-nums leading-none"></span>
-                <span id="guestNameDisplay" class="text-base sm:text-[21px] font-extrabold tracking-tight text-slate-800 truncate leading-tight">
-                  Pittsburg State
-                </span>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-1">
-                <!-- 4 Timeout Dashes -->
-                <div class="flex items-center gap-1" id="guestTimeoutDashes" aria-label="Guest timeouts remaining">
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                  <span class="timeout-dash w-4 sm:w-6 bg-slate-300"></span>
-                </div>
-                <!-- Compact Fouls Badge -->
-                <span id="guestFoulsBadge" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-500 tabular-nums">
-                  F: <span id="guestFoulsDisplay">-</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Guest Score -->
-            <div class="flex items-center justify-end pr-3 sm:pr-4 pl-1 shrink-0">
-              <span id="guestScoreDisplay" class="text-3xl sm:text-[38px] font-black text-[#1A1A1A] tabular-nums leading-none tracking-tight">
-                0
-              </span>
-            </div>
-          </div>
-
-          <!-- Vertical Divider -->
-          <div class="w-[2px] scorebug-divider shrink-0"></div>
-
-          <!-- RIGHT: CLOCK & PERIOD BLOCK -->
-          <div class="flex flex-col shrink-0 w-[168px] sm:w-[218px] scorebug-panel">
-            <!-- Top Row: Period | Game Clock | Shot Clock -->
-            <div class="flex flex-row items-center justify-center flex-1 px-2 sm:px-3 py-1.5 gap-2">
-              <span id="periodDisplay" class="text-sm sm:text-[17px] font-extrabold text-slate-700 tracking-tight whitespace-nowrap min-w-[34px] text-center">
-                1st
-              </span>
-              <span class="w-[1px] h-5 bg-slate-400/70 shrink-0"></span>
-              <span id="gameClockDisplay" class="text-base sm:text-[21px] font-extrabold text-[#1A1A1A] tabular-nums tracking-tight whitespace-nowrap">
-                33:50
-              </span>
-              <span id="shotClockDisplay" class="text-sm sm:text-[19px] font-black text-[#C8102E] tabular-nums tracking-tight whitespace-nowrap min-w-[24px] text-right">
-                --
-              </span>
-            </div>
-
-            <!-- Bottom Ticker / Status Bar -->
-            <div id="tickerBar" class="scorebug-ticker w-full h-[20px] sm:h-[22px] flex items-center justify-center px-2">
-              <span id="tickerText" class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-white truncate">
-                POSS: MISSOURI SOUTHERN
-              </span>
-            </div>
-          </div>
-
-        </div>
+  <!-- Collapsible Broadcast Control & Debug Drawer -->
+  <aside id="controlDrawer" class="control-drawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title">Broadcast Control Deck</div>
+        <div class="drawer-sub" id="feedStatusText">Source: Fallback Sample Data</div>
       </div>
-
+      <button id="closeDrawerBtn" class="ctrl-btn">Hide</button>
     </div>
-  </main>
 
-  <!-- OPERATOR CONTROL PANEL -->
-  <section id="controlPanel" class="w-full max-w-6xl mx-auto px-4 pb-12">
-    <div class="rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-2xl backdrop-blur p-4 sm:p-6 space-y-6">
-
-      <!-- Panel Header -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div>
-          <h2 class="text-base font-bold text-white">Operator Control Panel</h2>
-          <p class="text-xs text-slate-400">Configure teams, logos, and live JSON feed. Changes sync live over WebRTC to the paired Scorebug screen.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span id="rtcStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-medium">
-            WebRTC: Ready
-          </span>
-          <span id="pollStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-medium">
-            Polling: Off
-          </span>
+    <div class="drawer-body">
+      <!-- Background Preview -->
+      <div class="panel-section">
+        <div class="section-label">Preview Backdrop</div>
+        <div class="btn-grid-2">
+          <button class="ctrl-btn" data-bg="bg-transparent">Transparent</button>
+          <button class="ctrl-btn" data-bg="bg-grid">Alpha Grid</button>
+          <button class="ctrl-btn" data-bg="bg-chroma">Chroma Green</button>
+          <button class="ctrl-btn active" data-bg="bg-court">Dark Feed</button>
         </div>
       </div>
 
-      <!-- WebRTC Pairing & Unique Screen URLs -->
-      <div class="rounded-xl bg-slate-950/70 border border-slate-700/80 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-white">Remote Scorebug Link (WebRTC)</h3>
-            <p class="text-xs text-slate-400">Open the Scorebug URL in OBS Browser Source. It listens for live updates using this pairing code.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-slate-400">Code:</span>
-            <input id="pairingCodeInput" type="text" maxlength="12" class="w-28 rounded-lg bg-slate-900 border border-slate-600 px-2.5 py-1 text-xs font-mono font-bold uppercase text-emerald-300 tracking-wider focus:outline-none focus:border-emerald-500" />
-            <button id="connectRtcBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
-              Connect
-            </button>
-            <button id="newCodeBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-200 transition">
-              New Code
-            </button>
-          </div>
+      <!-- Format & Team Registry Overrides -->
+      <div class="panel-section">
+        <div class="section-label">
+          <span>Period Format & Teams</span>
+          <span id="formatBadge" class="json-status">QUARTERS</span>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] text-slate-400 shrink-0 w-24">Scorebug URL</span>
-            <input id="bugUrlDisplay" type="text" readonly class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-slate-300" />
-            <button id="copyBugUrlBtn" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-semibold text-white shrink-0">Copy</button>
+        <div class="btn-grid-2">
+          <button id="fmtQuartersBtn" class="ctrl-btn active">Quarters (WBB/NBA)</button>
+          <button id="fmtHalvesBtn" class="ctrl-btn">Halves (MBB)</button>
+        </div>
+        <div class="btn-grid-2">
+          <select id="awayTeamSelect" class="ctrl-select" title="Override Away Team"></select>
+          <select id="homeTeamSelect" class="ctrl-select" title="Override Home Team"></select>
+        </div>
+      </div>
+
+      <!-- Visibility & Ticker -->
+      <div class="panel-section">
+        <div class="section-label">Graphics & Flags</div>
+        <div class="btn-grid-2">
+          <button id="toggleBugBtn" class="ctrl-btn primary">Hide Bug</button>
+          <button id="togglePossBtn" class="ctrl-btn">Toggle Possession</button>
+          <button id="toggleBonusAwayBtn" class="ctrl-btn">Away Bonus</button>
+          <button id="toggleBonusHomeBtn" class="ctrl-btn">Home Bonus</button>
+        </div>
+        <div class="btn-grid-3">
+          <button class="ctrl-btn" data-ticker="TIMEOUT • FULL">Timeout</button>
+          <button class="ctrl-btn" data-ticker="COACH'S CHALLENGE">Challenge</button>
+          <button class="ctrl-btn" data-ticker="">Clear Flag</button>
+        </div>
+      </div>
+
+      <!-- Clock & Quarter Simulation -->
+      <div class="panel-section">
+        <div class="section-label">Clock & Period</div>
+        <div class="btn-grid-2">
+          <button id="toggleClockBtn" class="ctrl-btn primary">Start Clock</button>
+          <button id="nextQuarterBtn" class="ctrl-btn">Next Period</button>
+          <button id="shotSubBtn" class="ctrl-btn">Shot Clock -1s</button>
+          <button id="shotResetBtn" class="ctrl-btn">Reset Shot (24s)</button>
+        </div>
+      </div>
+
+      <!-- Score Simulation -->
+      <div class="panel-section">
+        <div class="section-label">Quick Score Bump</div>
+        <div class="btn-grid-2">
+          <div class="btn-row">
+            <button class="ctrl-btn" data-score="away:1">A +1</button>
+            <button class="ctrl-btn" data-score="away:2">A +2</button>
+            <button class="ctrl-btn" data-score="away:3">A +3</button>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] text-slate-400 shrink-0 w-24">Control URL</span>
-            <input id="controlUrlDisplay" type="text" readonly class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-slate-300" />
-            <button id="copyControlUrlBtn" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-semibold text-white shrink-0">Copy</button>
+          <div class="btn-row">
+            <button class="ctrl-btn" data-score="home:1">H +1</button>
+            <button class="ctrl-btn" data-score="home:2">H +2</button>
+            <button class="ctrl-btn" data-score="home:3">H +3</button>
           </div>
         </div>
       </div>
 
-      <!-- Row 1: Team Configuration -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-        <!-- HOME TEAM (LOCKED TO MSSU LIONS) -->
-        <div class="rounded-xl bg-slate-800/60 border border-slate-700/70 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-3.5 h-3.5 rounded-sm bg-[#00693E] border border-[#F5CF47]"></span>
-              <h3 class="text-sm font-bold text-white">Home Team (Locked)</h3>
-            </div>
-            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-              <input type="radio" name="possession" value="home" checked class="accent-emerald-500" />
-              Possession
-            </label>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] text-slate-400 mb-1">Team Name</label>
-              <input type="text" value="Missouri Southern State Lions" disabled class="w-full rounded-lg bg-slate-900/70 border border-slate-700 px-3 py-1.5 text-xs text-slate-300 font-semibold cursor-not-allowed" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Rank (Optional)</label>
-              <input id="homeRankInput" type="text" placeholder="e.g. 2" maxlength="3" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Display Name on Bug</label>
-              <input id="homeShortNameInput" type="text" value="Missouri Southern" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Logo URL (or upload below)</label>
-              <input id="homeLogoUrlInput" type="url" placeholder="https://.../mssu-logo.png" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-semibold text-white transition">
-              Upload Home Logo
-              <input id="homeLogoFileInput" type="file" accept="image/*" class="hidden" />
-            </label>
-            <button id="clearHomeLogoBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-600 text-[11px] text-slate-300 transition">
-              Use SVG Fallback
-            </button>
-          </div>
+      <!-- Live JSON Editor -->
+      <div class="panel-section">
+        <div class="section-label">
+          <span>Live JSON Input (mapGameData)</span>
+          <span id="jsonStatus" class="json-status">Ready</span>
         </div>
-
-        <!-- GUEST TEAM (SELECTABLE MIAA OPPONENT) -->
-        <div class="rounded-xl bg-slate-800/60 border border-slate-700/70 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span id="guestColorSwatch" class="w-3.5 h-3.5 rounded-sm bg-[#9E1B32] border border-white/40"></span>
-              <h3 class="text-sm font-bold text-white">Guest Team (MIAA Opponent)</h3>
-            </div>
-            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-              <input type="radio" name="possession" value="guest" class="accent-emerald-500" />
-              Possession
-            </label>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] text-slate-400 mb-1">Select Opponent (themiaa.com)</label>
-              <select id="opponentSelect" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Rank (Optional)</label>
-              <input id="guestRankInput" type="text" placeholder="e.g. 1" maxlength="3" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Logo URL (optional)</label>
-              <input id="guestLogoUrlInput" type="url" placeholder="https://.../opponent-logo.png" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Primary Color</label>
-              <div class="flex items-center gap-2">
-                <input id="guestColorInput" type="color" value="#9E1B32" class="w-8 h-7 rounded cursor-pointer bg-transparent border-0" />
-                <span id="guestColorHex" class="text-xs font-mono text-slate-300">#9E1B32</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-semibold text-white transition">
-              Upload Opponent Logo
-              <input id="guestLogoFileInput" type="file" accept="image/*" class="hidden" />
-            </label>
-            <button id="clearGuestLogoBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-600 text-[11px] text-slate-300 transition">
-              Use Monogram Fallback
-            </button>
-          </div>
+        <textarea id="jsonEditor" class="json-editor" spellcheck="false"></textarea>
+        <div class="btn-grid-2">
+          <button id="applyJsonBtn" class="ctrl-btn primary">Apply JSON</button>
+          <button id="resetJsonBtn" class="ctrl-btn danger">Reset Sample</button>
         </div>
-
       </div>
-
-      <!-- Row 2: JSON Feed Input & Live Polling -->
-      <div class="rounded-xl bg-slate-800/60 border border-slate-700/70 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-white">JSON Feed Input &amp; Live Polling</h3>
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white transition">
-              Load .json File
-              <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-            <button id="applyJsonBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
-              Apply JSON
-            </button>
-          </div>
-        </div>
-
-        <!-- Live URL Poll Bar -->
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <input id="pollUrlInput" type="url" value="data.json" placeholder="data.json or http://localhost:8080/data.json" class="flex-1 min-w-[220px] rounded-lg bg-slate-900 border border-slate-600 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
-          <div class="flex items-center gap-1.5">
-            <label class="text-[11px] text-slate-400">Interval (ms):</label>
-            <input id="pollIntervalInput" type="number" min="250" step="250" value="1000" class="w-20 rounded-lg bg-slate-900 border border-slate-600 px-2 py-1.5 text-xs text-white tabular-nums" />
-          </div>
-          <button id="startPollBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">
-            Start Polling
-          </button>
-          <button id="stopPollBtn" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200 transition hidden">
-            Stop Polling
-          </button>
-        </div>
-
-        <!-- Raw JSON Editor -->
-        <textarea id="jsonTextarea" rows="7" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 font-mono text-xs text-emerald-300 focus:outline-none focus:border-emerald-500 leading-relaxed"></textarea>
-      </div>
-
     </div>
-  </section>
+
+    <div class="hotkey-hint">
+      Press <kbd>H</kbd> to toggle drawer &bull; <kbd>?obs=true&amp;format=halves&amp;away=MSSU&amp;home=PITT</kbd>
+    </div>
+  </aside>
 
   <script>
-    // Pure AS5-Basketball.json (Daktronics All Sport 5000) initial state
-    const INITIAL_FEED = {
-      "Main Clock Time (mm:ss/ss.t )": "34:21",
-      "Main Clock Time (mm:ss.t )": "34:21",
-      "Main Clock Stopped (' ' or 's')": "",
-      "Time Out Time (mm:ss   )": "",
-      "Home Team Name": "MSSU",
-      "Guest Team Name": "EC",
-      "Home Team Score": "0",
-      "Guest Team Score": "0",
-      "Home Time Outs Left - Full": "1",
-      "Home Time Outs Left - Partial": "3",
-      "Home Time Outs Left - Television": "0",
-      "Home Time Outs Left - Total": "4",
-      "Guest Time Outs Left - Full": "1",
-      "Guest Time Outs Left - Partial": "3",
-      "Guest Time Outs Left - Television": "0",
-      "Guest Time Outs Left - Total": "4",
-      "Home Time Out Indicator (' ' or '<')": "",
-      "Home Time Out Text ('    ' or 'TIME')": "",
-      "Guest Time Out Indicator (' ' or '>')": "",
-      "Guest Time Out Text ('    ' or 'TIME')": "",
-      "Period": "1",
-      "Period Text ('1st ', 'OT  ', 'OT/2')": "1ST",
-      "Period Description ('End of 1st  ')": "1ST Half",
-      "Shot Clock - 2 Digit (SCBD)": "30",
-      "Shot Clock - 3 Digit (SCBD)": "30",
-      "Shot Clock Time (mm:ss   )": "30",
-      "Home Possession Indicator (' ' or '<')": "",
-      "Home Possession Arrow (' ' or '<')": "",
-      "Home Possession Text ('    ' or 'POSS')": "",
-      "Guest Possession Indicator (' ' or '>')": "",
-      "Guest Possession Arrow (' ' or '>')": "",
-      "Guest Possession Text ('    '  or 'POSS'": "",
-      "Home 1-on-1 Bonus Indicator (' ' or '<')": "",
-      "Home 2-shot Bonus Indicator (' ' or '<')": "",
-      "Home Bonus Text ('     ' or 'BONUS')": "",
-      "Guest 1-on-1 Bonus Indicator (' ' or '>')": "",
-      "Guest 2-shot Bonus Indicator (' ' or '>')": "",
-      "Guest Bonus Text ('     ' or 'BONUS')": "",
-      "Home Team Fouls": "0",
-      "Guest Team Fouls": "0"
+    /**
+     * =========================================================================
+     * 1. SUPPORTED URL PARAMETERS & CONFIGURATION
+     * =========================================================================
+     * ?obs=true             Hides debug UI and sets transparent background
+     * ?away=MSSU            Overrides away team from TEAM_REGISTRY (case-insensitive)
+     * ?home=PITT            Overrides home team from TEAM_REGISTRY (case-insensitive)
+     * ?format=halves        Men's college basketball halves (1ST HALF, 2ND HALF, OT)
+     *                       Aliases: halves, half, men, mbb
+     * ?format=quarters      Women's/NBA quarters (1ST, 2ND, 3RD, 4TH, OT) [default]
+     *                       Aliases: quarters, quarter, qtr, women, wbb, nba
+     * ?data=./custom.json   Custom JSON polling endpoint (default: ./data.json)
+     */
+    const urlParams = new URLSearchParams(window.location.search);
+    const DATA_SOURCE_URL = urlParams.get('data') || './data.json';
+    const POLL_INTERVAL_MS = 1000;
+
+    /**
+     * =========================================================================
+     * 1B. HARDCODED TEAM REGISTRY (TEAM_REGISTRY)
+     * =========================================================================
+     * Add your teams here keyed by short abbreviation/slug (UPPERCASE).
+     * When ?away=KEY or ?home=KEY is passed in the URL, or when a team code
+     * matches in JSON, its name, abbr, color, and logo will be applied.
+     * If `logo` is empty or fails to load, a clean SVG monogram renders automatically.
+     */
+    const TEAM_REGISTRY = {
+      MSSU: {
+        name: "Missouri Southern",
+        abbr: "MSSU",
+        color: "#00693E",
+        logo: "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
+      },
+      PSU: {
+        name: "Pittsburg State",
+        abbr: "PSU",
+        color: "#FFFF00",
+        logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
+      },
+      KC: {
+        name: "University of Central Oklahoma",
+        abbr: "UCO",
+        color: "#0066CC",
+        logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
+      },
+      NWMS: {
+        name: "Northwest Missouri",
+        abbr: "NWMS",
+        color: "#006747",
+        logo: "./logos/nwms.png"
+      },
+      DUKE: {
+        name: "Duke",
+        abbr: "DUKE",
+        color: "#003087",
+        logo: "./logos/duke.png"
+      },
+      UNC: {
+        name: "North Carolina",
+        abbr: "UNC",
+        color: "#7BAFD4",
+        logo: "./logos/unc.png"
+      },
+      BOS: {
+        name: "Celtics",
+        abbr: "BOS",
+        color: "#007A33",
+        logo: "./logos/bos.png"
+      },
+      LAL: {
+        name: "Lakers",
+        abbr: "LAL",
+        color: "#552583",
+        logo: "./logos/lal.png"
+      }
     };
 
-    // MIAA Men's Basketball Opponents (excluding home MSSU Lions)
-    const MIAA_OPPONENTS = [
-      { id: "psu", name: "Pittsburg State", fullName: "Pittsburg State Gorillas", abbr: "PSU", color: "#9E1B32" },
-      { id: "nwmsu", name: "NW Missouri", fullName: "Northwest Missouri State Bearcats", abbr: "NWMSU", color: "#006747" },
-      { id: "fhsu", name: "Fort Hays State", fullName: "Fort Hays State Tigers", abbr: "FHSU", color: "#D4A017" },
-      { id: "ucm", name: "Central Missouri", fullName: "Central Missouri Mules", abbr: "UCM", color: "#C8102E" },
-      { id: "wu", name: "Washburn", fullName: "Washburn Ichabods", abbr: "WU", color: "#002F6C" },
-      { id: "esu", name: "Emporia State", fullName: "Emporia State Hornets", abbr: "ESU", color: "#231F20" },
-      { id: "uco", name: "Central Oklahoma", fullName: "Central Oklahoma Bronchos", abbr: "UCO", color: "#003B71" },
-      { id: "rsu", name: "Rogers State", fullName: "Rogers State Hillcats", abbr: "RSU", color: "#002855" },
-      { id: "nsu", name: "Northeastern State", fullName: "Northeastern State RiverHawks", abbr: "NSU", color: "#006341" },
-      { id: "unk", name: "Nebraska-Kearney", fullName: "Nebraska-Kearney Lopers", abbr: "UNK", color: "#003366" },
-      { id: "mwsu", name: "Missouri Western", fullName: "Missouri Western Griffons", abbr: "MWSU", color: "#FFB81C" },
-      { id: "uafs", name: "Arkansas-Fort Smith", fullName: "Arkansas-Fort Smith Lions", abbr: "UAFS", color: "#002D72" },
-      { id: "nu", name: "Newman", fullName: "Newman Jets", abbr: "NU", color: "#003087" }
-    ];
-
-    // App State
-    let feedState = { ...INITIAL_FEED };
-    let currentOpponent = { ...MIAA_OPPONENTS[0] };
-    let possession = "home";
-    let showFouls = true;
-    let homeLogoData = "";
-    let guestLogoData = "";
-    let pollTimer = null;
-
-    // URL Parameters & WebRTC State
-    const urlParams = new URLSearchParams(window.location.search);
-    const viewMode = urlParams.get("view") === "bug" ? "bug" : "control";
-    let pairingCode = (urlParams.get("code") || generateCode()).toUpperCase().replace(/[^A-Z0-9]/g, "");
-    let peer = null;
-    let rtcConn = null;
-
-    function generateCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let out = "";
-      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
-      return out;
+    function parseFormatParam(val) {
+      const clean = String(val || '').trim().toLowerCase();
+      if (['halves', 'half', 'men', 'mbb'].includes(clean)) return 'halves';
+      return 'quarters';
     }
 
-    function getInitialFeedUrl() {
-      return urlParams.get("data") || urlParams.get("feed") || "data.json";
+    function lookupTeam(key) {
+      if (!key) return null;
+      return TEAM_REGISTRY[String(key).trim().toUpperCase()] || null;
     }
 
-    function buildScreenUrl(view, code) {
-      const url = new URL(window.location.href);
-      url.searchParams.set("view", view);
-      url.searchParams.set("code", code);
-      return url.toString();
-    }
+    function formatPeriodLabel(rawPeriod, formatMode) {
+      const str = String(rawPeriod ?? '1').trim().toUpperCase();
+      // Preserve explicit OT strings (e.g., "OT", "2OT", "3OT")
+      if (str.includes('OT')) return str;
 
-    function updateUrlDisplays() {
-      const codeInput = document.getElementById("pairingCodeInput");
-      const bugUrlEl = document.getElementById("bugUrlDisplay");
-      const ctrlUrlEl = document.getElementById("controlUrlDisplay");
-      if (codeInput) codeInput.value = pairingCode;
-      if (bugUrlEl) bugUrlEl.value = buildScreenUrl("bug", pairingCode);
-      if (ctrlUrlEl) ctrlUrlEl.value = buildScreenUrl("control", pairingCode);
-    }
+      const num = parseInt(str, 10);
+      if (Number.isNaN(num)) return str;
 
-    function copyInputValue(inputId, label) {
-      const el = document.getElementById(inputId);
-      if (!el) return;
-      el.select();
-      el.setSelectionRange(0, 99999);
-      try {
-        document.execCommand("copy");
-        showToast(`Copied ${label}`);
-      } catch (err) {
-        showToast(`Could not copy ${label}`);
+      if (formatMode === 'halves') {
+        if (num <= 1) return '1ST HALF';
+        if (num === 2) return '2ND HALF';
+        const otNum = num - 2;
+        return otNum === 1 ? 'OT' : `${otNum}OT`;
       }
+
+      // Default: quarters
+      if (num <= 1) return '1ST';
+      if (num === 2) return '2ND';
+      if (num === 3) return '3RD';
+      if (num === 4) return '4TH';
+      const otNum = num - 4;
+      return otNum === 1 ? 'OT' : `${otNum}OT`;
     }
 
-    function showToast(msg) {
-      const toast = document.getElementById("toast");
-      const toastMsg = document.getElementById("toastMsg");
-      if (!toast || !toastMsg) return;
-      toastMsg.textContent = msg;
-      toast.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
-    }
+    let activeFormatMode = parseFormatParam(urlParams.get('format'));
+    let awayRegistryOverride = urlParams.get('away') ? urlParams.get('away').trim().toUpperCase() : null;
+    let homeRegistryOverride = urlParams.get('home') ? urlParams.get('home').trim().toUpperCase() : null;
 
-    function parseNum(val, fallback = 0) {
-      const n = parseInt(val, 10);
-      return isNaN(n) ? fallback : n;
-    }
-
-    function renderTimeoutDashes(containerId, count, activeColor) {
-      const container = document.getElementById(containerId);
-      if (!container) return;
-      const clamped = Math.max(0, Math.min(4, count));
-      const stateKey = `${clamped}|${activeColor}`;
-      if (container.dataset.lastState === stateKey) return;
-      container.dataset.lastState = stateKey;
-      const dashes = container.querySelectorAll(".timeout-dash");
-      dashes.forEach((dash, idx) => {
-        if (idx < clamped) {
-          dash.style.backgroundColor = activeColor;
-          dash.style.opacity = "1";
-        } else {
-          dash.style.backgroundColor = "#cbd5e1";
-          dash.style.opacity = "0.55";
-        }
-      });
-    }
-
-    // Small helper to only write textContent when the value actually changed
-    function setTextIfChanged(id, nextText) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const str = String(nextText ?? "");
-      if (el.textContent !== str) {
-        el.textContent = str;
+    const SAMPLE_RAW_JSON = {
+      meta: {
+        league: "NBA",
+        broadcastTag: "ESPN",
+        visible: true,
+        ticker: "4TH QTR • FINAL 2 MINUTES"
+      },
+      clock: {
+        quarter: "4TH",
+        gameClock: "1:42",
+        shotClock: 8,
+        running: false
+      },
+      possession: "home", // "away" | "home" | null
+      away: {
+        code: "BOS",
+        name: "Celtics",
+        record: "48-13",
+        score: 108,
+        color: "#007A33",
+        secondaryColor: "#BA9653",
+        logo: "",
+        timeouts: 3,
+        maxTimeouts: 4,
+        fouls: 4,
+        bonus: true
+      },
+      home: {
+        code: "LAL",
+        name: "Lakers",
+        record: "41-21",
+        score: 110,
+        color: "#552583",
+        secondaryColor: "#FDB927",
+        logo: "",
+        timeouts: 2,
+        maxTimeouts: 4,
+        fouls: 3,
+        bonus: false
       }
-    }
+    };
 
-    function setRtcBadge(text, state) {
-      const badge = document.getElementById("rtcStatusBadge");
-      if (!badge) return;
-      if (badge.textContent !== text) badge.textContent = text;
-      const nextClass = state === "connected"
-        ? "text-[11px] px-2.5 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700 font-medium"
-        : state === "error"
-        ? "text-[11px] px-2.5 py-1 rounded-full bg-rose-900/60 text-rose-300 border border-rose-700 font-medium"
-        : "text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-medium";
-      if (badge.className !== nextClass) badge.className = nextClass;
-    }
+    /**
+     * =========================================================================
+     * 2. STANDALONE JSON ADAPTER: mapGameData(rawJson)
+     * =========================================================================
+     * Edit ONLY this function if your upstream JSON structure changes.
+     * It normalizes any external feed into the clean internal model expected
+     * by the <basketball-scorebug> Web Component tree.
+     */
+    function mapGameData(rawJson) {
+      const safe = rawJson && typeof rawJson === 'object' ? rawJson : {};
+      const meta = safe.meta || {};
+      const clock = safe.clock || {};
+      const away = safe.away || {};
+      const home = safe.home || {};
 
-    function getSyncPayload() {
-      const bgClass = ["bg-transparent", "bg-studio", "bg-chroma", "bg-white-solid"].find((c) =>
-        document.getElementById("appBody").classList.contains(c)
-      ) || "bg-transparent";
+      // Resolve URL parameter overrides first, then fallback to JSON code lookup
+      const awayReg = lookupTeam(awayRegistryOverride) || lookupTeam(away.code);
+      const homeReg = lookupTeam(homeRegistryOverride) || lookupTeam(home.code);
+
+      const awayCode = awayRegistryOverride && awayReg
+        ? awayReg.abbr
+        : String(away.code ?? awayReg?.abbr ?? 'AWY').toUpperCase();
+      const homeCode = homeRegistryOverride && homeReg
+        ? homeReg.abbr
+        : String(home.code ?? homeReg?.abbr ?? 'HME').toUpperCase();
+
       return {
-        feedState,
-        currentOpponent,
-        possession,
-        showFouls,
-        homeLogoData,
-        guestLogoData,
-        homeRank: document.getElementById("homeRankInput").value.trim(),
-        homeName: document.getElementById("homeShortNameInput").value.trim() || "Missouri Southern",
-        guestRank: document.getElementById("guestRankInput").value.trim(),
-        bgClass
+        visible: meta.visible !== undefined ? Boolean(meta.visible) : true,
+        ticker: typeof meta.ticker === 'string' ? meta.ticker : '',
+        format: activeFormatMode,
+        quarter: formatPeriodLabel(clock.period ?? clock.quarter ?? '1', activeFormatMode),
+        gameClock: String(clock.gameClock ?? '12:00'),
+        shotClock: Number.isFinite(Number(clock.shotClock)) ? Number(clock.shotClock) : 24,
+        clockRunning: Boolean(clock.running),
+        possession: clock.possession ?? safe.possession ?? null, // "away" | "home" | null
+        away: {
+          code: awayCode,
+          name: String(awayRegistryOverride && awayReg ? awayReg.name : (away.name ?? awayReg?.name ?? '')),
+          record: String(away.record ?? ''),
+          score: Number(away.score ?? 0),
+          color: String(awayRegistryOverride && awayReg ? awayReg.color : (away.color ?? awayReg?.color ?? '#007A33')),
+          logo: String(awayRegistryOverride && awayReg ? awayReg.logo : (away.logo ?? awayReg?.logo ?? '')),
+          timeouts: Math.max(0, Number(away.timeouts ?? 3)),
+          maxTimeouts: Math.max(1, Number(away.maxTimeouts ?? 4)),
+          fouls: Math.max(0, Number(away.fouls ?? 0)),
+          bonus: Boolean(away.bonus)
+        },
+        home: {
+          code: homeCode,
+          name: String(homeRegistryOverride && homeReg ? homeReg.name : (home.name ?? homeReg?.name ?? '')),
+          record: String(home.record ?? ''),
+          score: Number(home.score ?? 0),
+          color: String(homeRegistryOverride && homeReg ? homeReg.color : (home.color ?? homeReg?.color ?? '#552583')),
+          logo: String(homeRegistryOverride && homeReg ? homeReg.logo : (home.logo ?? homeReg?.logo ?? '')),
+          timeouts: Math.max(0, Number(home.timeouts ?? 3)),
+          maxTimeouts: Math.max(1, Number(home.maxTimeouts ?? 4)),
+          fouls: Math.max(0, Number(home.fouls ?? 0)),
+          bonus: Boolean(home.bonus)
+        }
       };
     }
 
-    function applySyncPayload(payload) {
-      if (!payload) return;
-      if (payload.feedState) feedState = { ...INITIAL_FEED, ...payload.feedState };
-      if (payload.currentOpponent) currentOpponent = { ...payload.currentOpponent };
-      if (payload.possession) possession = payload.possession;
-      if (typeof payload.showFouls === "boolean") showFouls = payload.showFouls;
-      if (typeof payload.homeLogoData === "string") {
-        homeLogoData = payload.homeLogoData;
-        setLogoImage("homeLogoImg", "homeLogoFallback", homeLogoData);
+    /**
+     * =========================================================================
+     * 3. WEB COMPONENT: <possession-indicator>
+     * =========================================================================
+     * Subtle directional triangle/chevron showing ball possession.
+     */
+    class PossessionIndicator extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              width: 14px;
+              height: 14px;
+              opacity: 0;
+              transform: scale(0.75);
+              transition: opacity 0.22s ease, transform 0.22s ease;
+            }
+            :host([active]) {
+              opacity: 1;
+              transform: scale(1);
+            }
+            .arrow {
+              width: 0;
+              height: 0;
+              border-top: 5px solid transparent;
+              border-bottom: 5px solid transparent;
+              filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.8));
+              animation: pulse 1.6s ease-in-out infinite;
+            }
+            :host([direction="left"]) .arrow {
+              border-right: 8px solid #fbbf24;
+            }
+            :host([direction="right"]) .arrow {
+              border-left: 8px solid #fbbf24;
+            }
+            @keyframes pulse {
+              0%, 100% { opacity: 1; transform: translateX(0); }
+              50% { opacity: 0.55; }
+            }
+          </style>
+          <div class="arrow"></div>
+        `;
       }
-      if (typeof payload.guestLogoData === "string") {
-        guestLogoData = payload.guestLogoData;
-        setLogoImage("guestLogoImg", "guestLogoFallback", guestLogoData);
+
+      setState(active, direction) {
+        if (direction) this.setAttribute('direction', direction);
+        if (active) this.setAttribute('active', '');
+        else this.removeAttribute('active');
       }
-      if (typeof payload.homeRank === "string") document.getElementById("homeRankInput").value = payload.homeRank;
-      if (typeof payload.homeName === "string") document.getElementById("homeShortNameInput").value = payload.homeName;
-      if (typeof payload.guestRank === "string") document.getElementById("guestRankInput").value = payload.guestRank;
-      if (payload.bgClass) {
-        const body = document.getElementById("appBody");
-        body.classList.remove("bg-transparent", "bg-studio", "bg-chroma", "bg-white-solid");
-        body.classList.add(payload.bgClass);
-      }
-      renderScorebug();
     }
+    customElements.define('possession-indicator', PossessionIndicator);
 
-    function sendRtcUpdate() {
-      if (viewMode !== "control") return;
-      if (rtcConn && rtcConn.open) {
-        rtcConn.send({ type: "sync", payload: getSyncPayload() });
-      }
-    }
+    /**
+     * =========================================================================
+     * 4. WEB COMPONENT: <team-plate>
+     * =========================================================================
+     * Reusable component for Away and Home teams.
+     */
+    class TeamPlate extends HTMLElement {
+      constructor() {
+        super();
+        this._lastScore = null;
+        this._lastLogoUrl = '';
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: block;
+              min-width: 268px;
+              position: relative;
+              user-select: none;
+            }
+            .plate {
+              position: relative;
+              display: grid;
+              grid-template-columns: 6px 46px 1fr auto;
+              align-items: stretch;
+              height: 58px;
+              background: linear-gradient(180deg, rgba(17, 24, 39, 0.94) 0%, rgba(9, 13, 22, 0.96) 100%);
+              border-right: 1px solid rgba(255, 255, 255, 0.08);
+              overflow: hidden;
+            }
+            :host([side="home"]) .plate {
+              grid-template-columns: auto 1fr 46px 6px;
+              border-right: none;
+              border-left: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .accent-bar {
+              background: var(--team-color, #334155);
+              box-shadow: 0 0 14px var(--team-color, #334155);
+            }
+            .logo-slot {
+              position: relative;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              padding: 7px;
+              background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25));
+              border-right: 1px solid rgba(255, 255, 255, 0.06);
+              overflow: hidden;
+            }
+            :host([side="home"]) .logo-slot {
+              border-right: none;
+              border-left: 1px solid rgba(255, 255, 255, 0.06);
+            }
+            .logo-img {
+              width: 100%;
+              height: 100%;
+              object-fit: contain;
+              filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+            }
+            .logo-img.hidden {
+              display: none;
+            }
+            .logo-fallback {
+              width: 100%;
+              height: 100%;
+              border-radius: 5px;
+              background: var(--team-color, #334155);
+              border: 1px solid rgba(255, 255, 255, 0.24);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-family: 'Oswald', 'Inter', sans-serif;
+              font-size: 13px;
+              font-weight: 700;
+              letter-spacing: 0.02em;
+              color: #ffffff;
+              text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+              box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            }
+            .logo-fallback.hidden {
+              display: none;
+            }
+            .info {
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              padding: 0 12px;
+              gap: 3px;
+            }
+            :host([side="home"]) .info {
+              align-items: flex-end;
+            }
+            .top-line {
+              display: flex;
+              align-items: center;
+              gap: 7px;
+            }
+            :host([side="home"]) .top-line {
+              flex-direction: row-reverse;
+            }
+            .team-code {
+              font-family: 'Oswald', 'Inter', sans-serif;
+              font-size: 23px;
+              font-weight: 700;
+              letter-spacing: 0.04em;
+              line-height: 1;
+              color: #f8fafc;
+            }
+            .bonus-badge {
+              display: none;
+              padding: 2px 5px;
+              border-radius: 3px;
+              background: #fbbf24;
+              color: #0f172a;
+              font-size: 9px;
+              font-weight: 800;
+              letter-spacing: 0.06em;
+              text-transform: uppercase;
+              line-height: 1;
+            }
+            .bonus-badge.show {
+              display: inline-block;
+            }
+            .meta-line {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-size: 10px;
+              font-weight: 600;
+              letter-spacing: 0.04em;
+              color: #94a3b8;
+              text-transform: uppercase;
+            }
+            :host([side="home"]) .meta-line {
+              flex-direction: row-reverse;
+            }
+            .timeouts {
+              display: inline-flex;
+              gap: 3px;
+            }
+            .pip {
+              width: 11px;
+              height: 4px;
+              border-radius: 1px;
+              background: rgba(255, 255, 255, 0.14);
+              transition: background 0.2s ease, box-shadow 0.2s ease;
+            }
+            .pip.on {
+              background: #f8fafc;
+              box-shadow: 0 0 6px rgba(248, 250, 252, 0.55);
+            }
+            .score-box {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-width: 72px;
+              padding: 0 12px;
+              background: rgba(255, 255, 255, 0.03);
+              font-family: 'Oswald', 'Inter', sans-serif;
+              font-size: 34px;
+              font-weight: 700;
+              font-variant-numeric: tabular-nums;
+              letter-spacing: 0.01em;
+              color: #ffffff;
+              line-height: 1;
+              transition: background 0.25s ease;
+            }
+            .score-box.bump {
+              animation: scoreBump 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            @keyframes scoreBump {
+              0% {
+                transform: scale(1);
+                background: rgba(251, 191, 36, 0.38);
+                color: #fef08a;
+              }
+              40% {
+                transform: scale(1.16);
+                background: rgba(251, 191, 36, 0.22);
+              }
+              100% {
+                transform: scale(1);
+                background: rgba(255, 255, 255, 0.03);
+                color: #ffffff;
+              }
+            }
+          </style>
+          <div class="plate">
+            <div class="accent-bar" id="barLeft"></div>
+            <div class="logo-slot" id="logoSlot">
+              <img class="logo-img hidden" id="logoImg" alt="" />
+              <div class="logo-fallback" id="logoFallback">AWY</div>
+            </div>
+            <div class="info">
+              <div class="top-line">
+                <span class="team-code" id="teamCode">AWY</span>
+                <possession-indicator id="poss"></possession-indicator>
+                <span class="bonus-badge" id="bonusBadge">BONUS</span>
+              </div>
+              <div class="meta-line">
+                <span id="record">0-0</span>
+                <span id="fouls">F:0</span>
+                <div class="timeouts" id="timeouts"></div>
+              </div>
+            </div>
+            <div class="score-box" id="scoreBox">0</div>
+          </div>
+        `;
 
-    function initWebRTC() {
-      if (typeof Peer === "undefined") {
-        setRtcBadge("WebRTC: Unavailable", "error");
-        return;
-      }
-      if (peer) {
-        try { peer.destroy(); } catch (e) {}
-      }
+        // Re-order grid DOM for home side symmetry
+        this._plate = this.shadowRoot.querySelector('.plate');
+        this._bar = this.shadowRoot.getElementById('barLeft');
+        this._logoSlot = this.shadowRoot.getElementById('logoSlot');
+        this._logoImg = this.shadowRoot.getElementById('logoImg');
+        this._logoFallback = this.shadowRoot.getElementById('logoFallback');
+        this._info = this.shadowRoot.querySelector('.info');
+        this._scoreBox = this.shadowRoot.getElementById('scoreBox');
+        this._teamCode = this.shadowRoot.getElementById('teamCode');
+        this._record = this.shadowRoot.getElementById('record');
+        this._fouls = this.shadowRoot.getElementById('fouls');
+        this._bonusBadge = this.shadowRoot.getElementById('bonusBadge');
+        this._timeouts = this.shadowRoot.getElementById('timeouts');
+        this._poss = this.shadowRoot.getElementById('poss');
 
-      if (viewMode === "bug") {
-        peer = new Peer(`mssu-bug-${pairingCode}`);
-        peer.on("open", () => setRtcBadge(`Listening: ${pairingCode}`, "connected"));
-        peer.on("connection", (conn) => {
-          rtcConn = conn;
-          conn.on("data", (msg) => {
-            if (msg && msg.type === "sync") applySyncPayload(msg.payload);
-          });
+        // Graceful fallback if logo URL fails to load in OBS
+        this._logoImg.addEventListener('error', () => {
+          this._logoImg.classList.add('hidden');
+          this._logoFallback.classList.remove('hidden');
         });
-        peer.on("error", () => setRtcBadge("WebRTC: Error", "error"));
-      } else {
-        peer = new Peer();
-        peer.on("open", () => connectControlToBug());
-        peer.on("error", () => setRtcBadge("WebRTC: Error", "error"));
-      }
-    }
-
-    function connectControlToBug() {
-      if (viewMode !== "control" || !peer || peer.destroyed) return;
-      if (rtcConn) {
-        try { rtcConn.close(); } catch (e) {}
-      }
-      setRtcBadge(`Connecting: ${pairingCode}...`, "idle");
-      rtcConn = peer.connect(`mssu-bug-${pairingCode}`);
-      rtcConn.on("open", () => {
-        setRtcBadge(`Connected: ${pairingCode}`, "connected");
-        sendRtcUpdate();
-      });
-      rtcConn.on("close", () => setRtcBadge("WebRTC: Disconnected", "idle"));
-      rtcConn.on("error", () => setRtcBadge("WebRTC: Error", "error"));
-    }
-
-    // Strict AS5-Basketball.json parser
-    function parseAS5(data) {
-      const str = (key) => {
-        const val = data[key];
-        return (val !== undefined && val !== null) ? String(val).trim() : "";
-      };
-
-      const clockStopped = str("Main Clock Stopped (' ' or 's')").toLowerCase() === "s";
-      const homePoss = Boolean(
-        str("Home Possession Indicator (' ' or '<')") ||
-        str("Home Possession Arrow (' ' or '<')") ||
-        str("Home Possession Text ('    ' or 'POSS')")
-      );
-      const guestPoss = Boolean(
-        str("Guest Possession Indicator (' ' or '>')") ||
-        str("Guest Possession Arrow (' ' or '>')") ||
-        str("Guest Possession Text ('    '  or 'POSS'")
-      );
-      const homeTimeoutActive = Boolean(
-        str("Home Time Out Indicator (' ' or '<')") ||
-        str("Home Time Out Text ('    ' or 'TIME')")
-      );
-      const guestTimeoutActive = Boolean(
-        str("Guest Time Out Indicator (' ' or '>')") ||
-        str("Guest Time Out Text ('    ' or 'TIME')")
-      );
-      const homeBonus = Boolean(
-        str("Home 2-shot Bonus Indicator (' ' or '<')") ||
-        str("Home 1-on-1 Bonus Indicator (' ' or '<')") ||
-        str("Home Bonus Text ('     ' or 'BONUS')")
-      );
-      const guestBonus = Boolean(
-        str("Guest 2-shot Bonus Indicator (' ' or '>')") ||
-        str("Guest 1-on-1 Bonus Indicator (' ' or '>')") ||
-        str("Guest Bonus Text ('     ' or 'BONUS')")
-      );
-
-      return {
-        gameClock: str("Main Clock Time (mm:ss/ss.t )") || str("Main Clock Time (mm:ss.t )") || "00:00",
-        shotClock: str("Shot Clock - 2 Digit (SCBD)") || str("Shot Clock Time (mm:ss   )") || str("Shot Clock - 3 Digit (SCBD)"),
-        period: str("Period Text ('1st ', 'OT  ', 'OT/2')") || str("Period") || "1ST",
-        timeOutTime: str("Time Out Time (mm:ss   )"),
-        clockStopped,
-        homeScore: str("Home Team Score") || "0",
-        guestScore: str("Guest Team Score") || "0",
-        homeFouls: str("Home Team Fouls") || "-",
-        guestFouls: str("Guest Team Fouls") || "-",
-        homeTimeouts: str("Home Time Outs Left - Total"),
-        guestTimeouts: str("Guest Time Outs Left - Total"),
-        homePoss,
-        guestPoss,
-        homeTimeoutActive,
-        guestTimeoutActive,
-        homeBonus,
-        guestBonus
-      };
-    }
-
-    // Shared ticker status computation for both full render and diff-only updates
-    function updateTicker(f, homeName) {
-      const tickerBar = document.getElementById("tickerBar");
-      const tickerText = document.getElementById("tickerText");
-      let nextText = "";
-      let isTimeout = false;
-
-      if (f.timeOutTime && f.timeOutTime !== "0:00" && f.timeOutTime !== "00:00") {
-        const who = f.homeTimeoutActive ? `${homeName} ` : f.guestTimeoutActive ? `${currentOpponent.name} ` : "";
-        nextText = `${who}TIMEOUT ${f.timeOutTime}`.toUpperCase();
-        isTimeout = true;
-      } else if (f.homeTimeoutActive) {
-        nextText = `TIMEOUT: ${homeName.toUpperCase()}`;
-        isTimeout = true;
-      } else if (f.guestTimeoutActive) {
-        nextText = `TIMEOUT: ${currentOpponent.name.toUpperCase()}`;
-        isTimeout = true;
-      } else if (f.homeBonus || f.guestBonus) {
-        const bonusTeam = f.homeBonus ? homeName : currentOpponent.name;
-        nextText = `BONUS: ${bonusTeam.toUpperCase()}`;
-      } else if (f.clockStopped) {
-        nextText = "CLOCK STOPPED";
-      } else {
-        const possTeam = f.homePoss
-          ? homeName
-          : f.guestPoss
-          ? currentOpponent.name
-          : (possession === "home" ? homeName : currentOpponent.name);
-        nextText = `POSS: ${possTeam.toUpperCase()}`;
+        this._logoImg.addEventListener('load', () => {
+          if (this._logoImg.getAttribute('src')) {
+            this._logoImg.classList.remove('hidden');
+            this._logoFallback.classList.add('hidden');
+          }
+        });
       }
 
-      if (tickerText.textContent !== nextText) {
-        tickerText.textContent = nextText;
-      }
-      tickerBar.classList.toggle("timeout-active", isTimeout);
-    }
-
-    // Render scorebug from current state (only mutates changed nodes)
-    function renderScorebug() {
-      const f = parseAS5(feedState);
-
-      // Home (MSSU)
-      const homeRank = document.getElementById("homeRankInput").value.trim();
-      const homeName = document.getElementById("homeShortNameInput").value.trim() || "Missouri Southern";
-      setTextIfChanged("homeRankDisplay", homeRank);
-      setTextIfChanged("homeNameDisplay", homeName);
-
-      // Guest (Opponent)
-      const guestRank = document.getElementById("guestRankInput").value.trim();
-      setTextIfChanged("guestRankDisplay", guestRank);
-      setTextIfChanged("guestNameDisplay", currentOpponent.name);
-      const guestBadge = document.getElementById("guestBadge");
-      if (guestBadge.dataset.lastColor !== currentOpponent.color) {
-        guestBadge.style.backgroundColor = currentOpponent.color;
-        guestBadge.dataset.lastColor = currentOpponent.color;
-      }
-      setTextIfChanged("guestLogoFallback", currentOpponent.abbr);
-
-      // Fouls visibility
-      const foulsDisplay = showFouls ? "inline-flex" : "none";
-      const homeFoulsBadge = document.getElementById("homeFoulsBadge");
-      const guestFoulsBadge = document.getElementById("guestFoulsBadge");
-      if (homeFoulsBadge.style.display !== foulsDisplay) homeFoulsBadge.style.display = foulsDisplay;
-      if (guestFoulsBadge.style.display !== foulsDisplay) guestFoulsBadge.style.display = foulsDisplay;
-
-      // Update live scoreboard data fields
-      updateScoreboardOnly(f, homeName);
-    }
-
-    // Sync raw JSON textarea from feedState (skip if user is actively editing it)
-    function syncInputsFromState() {
-      const ta = document.getElementById("jsonTextarea");
-      if (document.activeElement !== ta) {
-        const nextJson = JSON.stringify(feedState, null, 2);
-        if (ta.value !== nextJson) {
-          ta.value = nextJson;
+      connectedCallback() {
+        if (this.getAttribute('side') === 'home') {
+          this._plate.innerHTML = '';
+          this._plate.append(this._scoreBox, this._info, this._logoSlot, this._bar);
         }
       }
-    }
 
-    // Update ONLY the scoreboard DOM elements that actually changed
-    function updateScoreboardOnly(parsed, homeNameOverride) {
-      const f = parsed || parseAS5(feedState);
-      const homeName = homeNameOverride || document.getElementById("homeShortNameInput").value.trim() || "Missouri Southern";
+      update(team, hasPossession, side) {
+        this.style.setProperty('--team-color', team.color);
+        this._teamCode.textContent = team.code;
+        this._logoFallback.textContent = String(team.code || '').slice(0, 3);
+        this._record.textContent = team.record || '';
+        this._fouls.textContent = `F:${team.fouls}`;
+        this._bonusBadge.classList.toggle('show', Boolean(team.bonus));
+        this._poss.setState(hasPossession, side === 'away' ? 'left' : 'right');
 
-      setTextIfChanged("homeScoreDisplay", f.homeScore);
-      renderTimeoutDashes("homeTimeoutDashes", parseNum(f.homeTimeouts, 4), "#00693E");
-      setTextIfChanged("homeFoulsDisplay", f.homeFouls);
+        // Update logo image with safe fallback
+        const logoUrl = (team.logo || '').trim();
+        if (logoUrl !== this._lastLogoUrl) {
+          this._lastLogoUrl = logoUrl;
+          if (logoUrl) {
+            this._logoImg.src = logoUrl;
+          } else {
+            this._logoImg.removeAttribute('src');
+            this._logoImg.classList.add('hidden');
+            this._logoFallback.classList.remove('hidden');
+          }
+        }
 
-      setTextIfChanged("guestScoreDisplay", f.guestScore);
-      renderTimeoutDashes("guestTimeoutDashes", parseNum(f.guestTimeouts, 4), currentOpponent.color);
-      setTextIfChanged("guestFoulsDisplay", f.guestFouls);
+        // Timeout pips
+        const total = Math.max(1, team.maxTimeouts || 4);
+        if (this._timeouts.children.length !== total) {
+          this._timeouts.innerHTML = '';
+          for (let i = 0; i < total; i++) {
+            const pip = document.createElement('span');
+            pip.className = 'pip';
+            this._timeouts.appendChild(pip);
+          }
+        }
+        Array.from(this._timeouts.children).forEach((pip, idx) => {
+          pip.classList.toggle('on', idx < team.timeouts);
+        });
 
-      setTextIfChanged("periodDisplay", f.period);
-      setTextIfChanged("gameClockDisplay", f.gameClock);
-      setTextIfChanged("shotClockDisplay", f.shotClock === "" ? "--" : f.shotClock);
-
-      updateTicker(f, homeName);
-    }
-
-    function applyFeedObject(obj, syncEditor = false) {
-      const nextState = { ...INITIAL_FEED, ...obj };
-      // Only update DOM when scoreboard data actually changes
-      if (JSON.stringify(feedState) === JSON.stringify(nextState)) {
-        return;
+        // Score bump animation when value changes
+        if (this._lastScore !== null && this._lastScore !== team.score) {
+          this._scoreBox.classList.remove('bump');
+          void this._scoreBox.offsetWidth; // trigger reflow
+          this._scoreBox.classList.add('bump');
+        }
+        this._scoreBox.textContent = String(team.score);
+        this._lastScore = team.score;
       }
-      feedState = nextState;
+    }
+    customElements.define('team-plate', TeamPlate);
+
+    /**
+     * =========================================================================
+     * 5. WEB COMPONENT: <game-clock-box>
+     * =========================================================================
+     * Displays quarter/period, main game clock, and shot clock (red under 5s).
+     */
+    class GameClockBox extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: block;
+              min-width: 118px;
+              user-select: none;
+            }
+            .clock-wrap {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              height: 58px;
+              padding: 0 12px;
+              background: linear-gradient(180deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.96) 100%);
+              gap: 3px;
+            }
+            .top-row {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              line-height: 1;
+            }
+            .quarter {
+              font-family: 'Inter', sans-serif;
+              font-size: 11px;
+              font-weight: 800;
+              letter-spacing: 0.08em;
+              color: #cbd5e1;
+              text-transform: uppercase;
+            }
+            .shot-clock {
+              padding: 2px 6px;
+              border-radius: 3px;
+              background: rgba(255, 255, 255, 0.1);
+              color: #f8fafc;
+              font-family: 'Oswald', 'Inter', sans-serif;
+              font-size: 12px;
+              font-weight: 700;
+              font-variant-numeric: tabular-nums;
+              letter-spacing: 0.04em;
+              transition: background 0.2s ease, color 0.2s ease;
+            }
+            .shot-clock.urgent {
+              background: #dc2626;
+              color: #ffffff;
+              box-shadow: 0 0 10px rgba(220, 38, 38, 0.7);
+            }
+            .main-clock {
+              font-family: 'Oswald', 'Inter', sans-serif;
+              font-size: 24px;
+              font-weight: 700;
+              font-variant-numeric: tabular-nums;
+              letter-spacing: 0.04em;
+              color: #f8fafc;
+              line-height: 1;
+            }
+          </style>
+          <div class="clock-wrap">
+            <div class="top-row">
+              <span class="quarter" id="quarter">1ST</span>
+              <span class="shot-clock" id="shotClock">24</span>
+            </div>
+            <div class="main-clock" id="mainClock">12:00</div>
+          </div>
+        `;
+        this._quarter = this.shadowRoot.getElementById('quarter');
+        this._shotClock = this.shadowRoot.getElementById('shotClock');
+        this._mainClock = this.shadowRoot.getElementById('mainClock');
+      }
+
+      update(quarter, gameClock, shotClock) {
+        this._quarter.textContent = quarter;
+        this._mainClock.textContent = gameClock;
+        const sc = Math.max(0, Math.floor(Number(shotClock)));
+        this._shotClock.textContent = String(sc).padStart(sc < 10 ? 1 : 2, '0');
+        this._shotClock.classList.toggle('urgent', sc <= 5);
+      }
+    }
+    customElements.define('game-clock-box', GameClockBox);
+
+    /**
+     * =========================================================================
+     * 6. WEB COMPONENT: <status-ticker>
+     * =========================================================================
+     * Optional lower broadcast flag for "TIMEOUT", "CHALLENGE", "BONUS", etc.
+     */
+    class StatusTicker extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: flex;
+              justify-content: center;
+              overflow: hidden;
+              max-height: 0;
+              opacity: 0;
+              transform: translateY(-6px);
+              transition: max-height 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+            }
+            :host([open]) {
+              max-height: 30px;
+              opacity: 1;
+              transform: translateY(0);
+            }
+            .ticker {
+              display: inline-flex;
+              align-items: center;
+              gap: 8px;
+              padding: 4px 16px;
+              background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              border-top: none;
+              border-bottom-left-radius: 7px;
+              border-bottom-right-radius: 7px;
+              font-family: 'Inter', sans-serif;
+              font-size: 10px;
+              font-weight: 800;
+              letter-spacing: 0.12em;
+              text-transform: uppercase;
+              color: #fbbf24;
+              box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            }
+            .dot {
+              width: 5px;
+              height: 5px;
+              border-radius: 50%;
+              background: #fbbf24;
+            }
+          </style>
+          <div class="ticker">
+            <span class="dot"></span>
+            <span id="msg"></span>
+          </div>
+        `;
+        this._msg = this.shadowRoot.getElementById('msg');
+      }
+
+      update(message) {
+        const clean = (message || '').trim();
+        this._msg.textContent = clean;
+        if (clean) this.setAttribute('open', '');
+        else this.removeAttribute('open');
+      }
+    }
+    customElements.define('status-ticker', StatusTicker);
+
+    /**
+     * =========================================================================
+     * 7. WEB COMPONENT: <basketball-scorebug> (Root Coordinator)
+     * =========================================================================
+     */
+    class BasketballScorebug extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: block;
+              transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+              transform: translateY(0);
+              opacity: 1;
+            }
+            :host(.hidden-bug) {
+              transform: translateY(110px);
+              opacity: 0;
+            }
+            .bug-shell {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+            }
+            .bug-bar {
+              display: flex;
+              align-items: stretch;
+              border-radius: 10px;
+              overflow: hidden;
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              background: rgba(2, 6, 23, 0.92);
+            }
+          </style>
+          <div class="bug-shell">
+            <div class="bug-bar">
+              <team-plate id="awayPlate" side="away"></team-plate>
+              <game-clock-box id="clockBox"></game-clock-box>
+              <team-plate id="homePlate" side="home"></team-plate>
+            </div>
+            <status-ticker id="ticker"></status-ticker>
+          </div>
+        `;
+        this._awayPlate = this.shadowRoot.getElementById('awayPlate');
+        this._homePlate = this.shadowRoot.getElementById('homePlate');
+        this._clockBox = this.shadowRoot.getElementById('clockBox');
+        this._ticker = this.shadowRoot.getElementById('ticker');
+      }
+
+      setGameData(data) {
+        this.classList.toggle('hidden-bug', !data.visible);
+        this._awayPlate.update(data.away, data.possession === 'away', 'away');
+        this._homePlate.update(data.home, data.possession === 'home', 'home');
+        this._clockBox.update(data.quarter, data.gameClock, data.shotClock);
+        this._ticker.update(data.ticker);
+      }
+    }
+    customElements.define('basketball-scorebug', BasketballScorebug);
+
+    /**
+     * =========================================================================
+     * 8. BOOTSTRAP, LIVE POLLING & CONTROL DECK
+     * =========================================================================
+     */
+    const params = urlParams;
+    const isObsMode = params.get('obs') === 'true';
+
+    const scorebugEl = document.getElementById('scorebug');
+    const drawerEl = document.getElementById('controlDrawer');
+    const drawerToggleBtn = document.getElementById('drawerToggle');
+    const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+    const feedDot = document.getElementById('feedDot');
+    const feedStatusText = document.getElementById('feedStatusText');
+    const jsonEditor = document.getElementById('jsonEditor');
+    const jsonStatus = document.getElementById('jsonStatus');
+    const formatBadge = document.getElementById('formatBadge');
+    const fmtQuartersBtn = document.getElementById('fmtQuartersBtn');
+    const fmtHalvesBtn = document.getElementById('fmtHalvesBtn');
+    const awayTeamSelect = document.getElementById('awayTeamSelect');
+    const homeTeamSelect = document.getElementById('homeTeamSelect');
+
+    let currentRawJson = JSON.parse(JSON.stringify(SAMPLE_RAW_JSON));
+    let usingExternalFeed = false;
+    let manualOverride = false;
+    let clockTimer = null;
+
+    if (isObsMode) {
+      document.body.className = 'obs-mode bg-transparent';
+    }
+
+    // Populate Team Registry Dropdowns
+    function populateTeamDropdowns() {
+      const optionsHtml = [`<option value="">JSON Default</option>`]
+        .concat(
+          Object.keys(TEAM_REGISTRY).map((key) => {
+            const t = TEAM_REGISTRY[key];
+            return `<option value="${key}">${t.abbr} — ${t.name}</option>`;
+          })
+        )
+        .join('');
+      awayTeamSelect.innerHTML = optionsHtml;
+      homeTeamSelect.innerHTML = optionsHtml;
+      awayTeamSelect.value = awayRegistryOverride || '';
+      homeTeamSelect.value = homeRegistryOverride || '';
+    }
+
+    function syncFormatUI() {
+      formatBadge.textContent = activeFormatMode.toUpperCase();
+      fmtQuartersBtn.classList.toggle('active', activeFormatMode === 'quarters');
+      fmtHalvesBtn.classList.toggle('active', activeFormatMode === 'halves');
+    }
+
+    function renderFromRaw(raw, syncEditor = true) {
+      currentRawJson = raw;
+      const mapped = mapGameData(raw);
+      scorebugEl.setGameData(mapped);
       if (syncEditor) {
-        syncInputsFromState();
+        jsonEditor.value = JSON.stringify(raw, null, 2);
       }
-      updateScoreboardOnly();
-      sendRtcUpdate();
+      syncFormatUI();
+      document.getElementById('toggleBugBtn').textContent = mapped.visible ? 'Hide Bug' : 'Show Bug';
+      document.getElementById('toggleClockBtn').textContent = mapped.clockRunning ? 'Pause Clock' : 'Start Clock';
     }
 
-    // Logo helpers (skip reload if image src is unchanged)
-    function setLogoImage(imgId, fallbackId, src) {
-      const img = document.getElementById(imgId);
-      const fb = document.getElementById(fallbackId);
-      if (img.dataset.lastSrc === (src || "")) return;
-      img.dataset.lastSrc = src || "";
-      if (!src) {
-        img.classList.add("hidden");
-        img.removeAttribute("src");
-        fb.classList.remove("hidden");
-        return;
+    // Format toggle & Team dropdown listeners
+    fmtQuartersBtn.addEventListener('click', () => {
+      activeFormatMode = 'quarters';
+      renderFromRaw(currentRawJson, false);
+    });
+    fmtHalvesBtn.addEventListener('click', () => {
+      activeFormatMode = 'halves';
+      renderFromRaw(currentRawJson, false);
+    });
+    awayTeamSelect.addEventListener('change', (e) => {
+      awayRegistryOverride = e.target.value || null;
+      renderFromRaw(currentRawJson, false);
+    });
+    homeTeamSelect.addEventListener('change', (e) => {
+      homeRegistryOverride = e.target.value || null;
+      renderFromRaw(currentRawJson, false);
+    });
+
+    async function fetchExternalJson() {
+      if (manualOverride) return;
+      try {
+        const res = await fetch(`${DATA_SOURCE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        usingExternalFeed = true;
+        feedDot.classList.remove('fallback');
+        feedStatusText.textContent = `Source: Live (${DATA_SOURCE_URL})`;
+        renderFromRaw(json, false);
+      } catch (_err) {
+        if (!usingExternalFeed) {
+          feedDot.classList.add('fallback');
+          feedStatusText.textContent = 'Source: Built-in Sample Data';
+        }
       }
-      img.onload = () => {
-        img.classList.remove("hidden");
-        fb.classList.add("hidden");
-      };
-      img.onerror = () => {
-        img.classList.add("hidden");
-        fb.classList.remove("hidden");
-        showToast("Could not load logo image. Showing fallback.");
-      };
-      img.src = src;
     }
 
-    // Populate opponent dropdown
-    function initOpponents() {
-      const select = document.getElementById("opponentSelect");
-      MIAA_OPPONENTS.forEach((opp) => {
-        const opt = document.createElement("option");
-        opt.value = opp.id;
-        opt.textContent = opp.fullName;
-        select.appendChild(opt);
-      });
-      select.addEventListener("change", (e) => {
-        const found = MIAA_OPPONENTS.find((o) => o.id === e.target.value);
-        if (found) {
-          currentOpponent = { ...found };
-          document.getElementById("guestColorInput").value = found.color;
-          document.getElementById("guestColorHex").textContent = found.color.toUpperCase();
-          document.getElementById("guestColorSwatch").style.backgroundColor = found.color;
-          renderScorebug();
-          sendRtcUpdate();
-        }
-      });
+    // Clock simulation helpers
+    function decrementGameClockStr(str) {
+      const parts = String(str).split(':');
+      if (parts.length !== 2) return str;
+      let total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      total = Math.max(0, total - 1);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
     }
 
-    // Wire up all UI events
-    function initEvents() {
-      // WebRTC Pairing Controls
-      document.getElementById("copyBugUrlBtn").addEventListener("click", () => copyInputValue("bugUrlDisplay", "Scorebug URL"));
-      document.getElementById("copyControlUrlBtn").addEventListener("click", () => copyInputValue("controlUrlDisplay", "Control URL"));
-      document.getElementById("connectRtcBtn").addEventListener("click", () => {
-        const nextCode = document.getElementById("pairingCodeInput").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-        if (!nextCode) {
-          showToast("Enter a valid pairing code.");
-          return;
-        }
-        pairingCode = nextCode;
-        updateUrlDisplays();
-        connectControlToBug();
-      });
-      document.getElementById("newCodeBtn").addEventListener("click", () => {
-        pairingCode = generateCode();
-        updateUrlDisplays();
-        const nextUrl = buildScreenUrl("control", pairingCode);
-        window.history.replaceState({}, "", nextUrl);
-        connectControlToBug();
-        showToast(`New pairing code: ${pairingCode}`);
-      });
-
-      // Background switcher
-      document.querySelectorAll(".bg-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const body = document.getElementById("appBody");
-          body.classList.remove("bg-transparent", "bg-studio", "bg-chroma", "bg-white-solid");
-          body.classList.add(btn.dataset.bg);
-          document.querySelectorAll(".bg-btn").forEach((b) => {
-            b.classList.remove("bg-slate-700", "text-white");
-            b.classList.add("text-slate-300");
-          });
-          btn.classList.add("bg-slate-700", "text-white");
-          btn.classList.remove("text-slate-300");
-          sendRtcUpdate();
-        });
-      });
-
-      // Toggle fouls
-      document.getElementById("toggleFoulsBtn").addEventListener("click", (e) => {
-        showFouls = !showFouls;
-        e.currentTarget.textContent = `Fouls: ${showFouls ? "Shown" : "Hidden"}`;
-        renderScorebug();
-        sendRtcUpdate();
-      });
-
-      // Broadcast Mode toggle (+ hotkey H)
-      const toggleBroadcastMode = () => {
-        const isHidden = document.getElementById("topBar").classList.contains("hidden");
-        document.getElementById("topBar").classList.toggle("hidden", !isHidden);
-        document.getElementById("controlPanel").classList.toggle("hidden", !isHidden);
-        document.getElementById("exitBroadcastBtn").classList.toggle("hidden", isHidden);
-      };
-      document.getElementById("broadcastModeBtn").addEventListener("click", toggleBroadcastMode);
-      document.getElementById("exitBroadcastBtn").addEventListener("click", toggleBroadcastMode);
-      document.addEventListener("keydown", (e) => {
-        const tag = (e.target.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
-        if (e.key === "h" || e.key === "H") {
-          toggleBroadcastMode();
-        }
-      });
-
-      // Possession radios
-      document.querySelectorAll('input[name="possession"]').forEach((r) => {
-        r.addEventListener("change", (e) => {
-          possession = e.target.value;
-          renderScorebug();
-          sendRtcUpdate();
-        });
-      });
-
-      // Home & Guest metadata inputs
-      document.getElementById("homeRankInput").addEventListener("input", () => { renderScorebug(); sendRtcUpdate(); });
-      document.getElementById("homeShortNameInput").addEventListener("input", () => { renderScorebug(); sendRtcUpdate(); });
-      document.getElementById("guestRankInput").addEventListener("input", () => { renderScorebug(); sendRtcUpdate(); });
-
-      document.getElementById("guestColorInput").addEventListener("input", (e) => {
-        currentOpponent.color = e.target.value;
-        document.getElementById("guestColorHex").textContent = e.target.value.toUpperCase();
-        document.getElementById("guestColorSwatch").style.backgroundColor = e.target.value;
-        renderScorebug();
-        sendRtcUpdate();
-      });
-
-      // Logo URLs & file uploads
-      document.getElementById("homeLogoUrlInput").addEventListener("change", (e) => {
-        homeLogoData = e.target.value.trim();
-        setLogoImage("homeLogoImg", "homeLogoFallback", homeLogoData);
-        sendRtcUpdate();
-      });
-      document.getElementById("guestLogoUrlInput").addEventListener("change", (e) => {
-        guestLogoData = e.target.value.trim();
-        setLogoImage("guestLogoImg", "guestLogoFallback", guestLogoData);
-        sendRtcUpdate();
-      });
-      document.getElementById("clearHomeLogoBtn").addEventListener("click", () => {
-        homeLogoData = "";
-        document.getElementById("homeLogoUrlInput").value = "";
-        setLogoImage("homeLogoImg", "homeLogoFallback", "");
-        sendRtcUpdate();
-      });
-      document.getElementById("clearGuestLogoBtn").addEventListener("click", () => {
-        guestLogoData = "";
-        document.getElementById("guestLogoUrlInput").value = "";
-        setLogoImage("guestLogoImg", "guestLogoFallback", "");
-        sendRtcUpdate();
-      });
-
-      document.getElementById("homeLogoFileInput").addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          homeLogoData = reader.result;
-          setLogoImage("homeLogoImg", "homeLogoFallback", homeLogoData);
-          sendRtcUpdate();
-        };
-        reader.readAsDataURL(file);
-      });
-      document.getElementById("guestLogoFileInput").addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          guestLogoData = reader.result;
-          setLogoImage("guestLogoImg", "guestLogoFallback", guestLogoData);
-          sendRtcUpdate();
-        };
-        reader.readAsDataURL(file);
-      });
-
-      // JSON File upload
-      document.getElementById("jsonFileInput").addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(reader.result);
-            applyFeedObject(parsed);
-            showToast(`Loaded ${file.name}`);
-          } catch (err) {
-            showToast("Invalid JSON file format.");
-          }
-        };
-        reader.readAsText(file);
-      });
-
-      // Apply raw JSON button
-      document.getElementById("applyJsonBtn").addEventListener("click", () => {
-        try {
-          const parsed = JSON.parse(document.getElementById("jsonTextarea").value);
-          applyFeedObject(parsed);
-          showToast("JSON feed applied.");
-        } catch (err) {
-          showToast("JSON syntax error. Please check and try again.");
-        }
-      });
-
-      // Live URL polling
-      const startBtn = document.getElementById("startPollBtn");
-      const stopBtn = document.getElementById("stopPollBtn");
-      const badge = document.getElementById("pollStatusBadge");
-
-      window.startPolling = (rawUrl, rawInterval, silent = false) => {
-        const url = (rawUrl !== undefined ? rawUrl : document.getElementById("pollUrlInput").value).trim();
-        const interval = Math.max(250, parseInt(rawInterval !== undefined ? rawInterval : document.getElementById("pollIntervalInput").value, 10) || 1000);
-        if (!url) {
-          showToast("Enter a JSON feed URL to poll.");
-          return;
-        }
-        document.getElementById("pollUrlInput").value = url;
-        const fetchFeed = async () => {
-          try {
-            // Cache-bust query string prevents stale reads without reloading the page
-            const sep = url.includes("?") ? "&" : "?";
-            const res = await fetch(`${url}${sep}_ts=${Date.now()}`, { cache: "no-store" });
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            const data = await res.json();
-            applyFeedObject(data);
-            const liveText = `Polling: Live (${interval}ms)`;
-            const liveClass = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700 font-medium";
-            if (badge.textContent !== liveText) badge.textContent = liveText;
-            if (badge.className !== liveClass) badge.className = liveClass;
-          } catch (err) {
-            const errText = "Polling: Error";
-            const errClass = "text-[11px] px-2.5 py-1 rounded-full bg-rose-900/60 text-rose-300 border border-rose-700 font-medium";
-            if (badge.textContent !== errText) badge.textContent = errText;
-            if (badge.className !== errClass) badge.className = errClass;
-          }
-        };
-        fetchFeed();
-        clearInterval(pollTimer);
-        pollTimer = setInterval(fetchFeed, interval);
-        startBtn.classList.add("hidden");
-        stopBtn.classList.remove("hidden");
-        badge.textContent = `Polling: Live (${interval}ms)`;
-        badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700 font-medium";
-        if (!silent) showToast(`Polling ${url}`);
-      };
-
-      startBtn.addEventListener("click", () => {
-        window.startPolling();
-      });
-
-      stopBtn.addEventListener("click", () => {
-        clearInterval(pollTimer);
-        pollTimer = null;
-        stopBtn.classList.add("hidden");
-        startBtn.classList.remove("hidden");
-        badge.textContent = "Polling: Off";
-        badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-medium";
-        showToast("Stopped live JSON polling.");
-      });
+    function setClockRunning(run) {
+      currentRawJson.clock.running = run;
+      if (clockTimer) {
+        clearInterval(clockTimer);
+        clockTimer = null;
+      }
+      if (run) {
+        manualOverride = true;
+        clockTimer = setInterval(() => {
+          currentRawJson.clock.gameClock = decrementGameClockStr(currentRawJson.clock.gameClock);
+          currentRawJson.clock.shotClock = Math.max(0, Number(currentRawJson.clock.shotClock) - 1);
+          renderFromRaw(currentRawJson, true);
+        }, 1000);
+      }
+      renderFromRaw(currentRawJson, true);
     }
 
-    // Boot
-    window.addEventListener("DOMContentLoaded", () => {
-      initOpponents();
-      initEvents();
-      syncInputsFromState();
-      renderScorebug();
+    // Drawer Toggle & Keyboard Shortcut (H)
+    function toggleDrawer() {
+      if (isObsMode) return;
+      drawerEl.classList.toggle('collapsed');
+    }
+    drawerToggleBtn.addEventListener('click', toggleDrawer);
+    closeDrawerBtn.addEventListener('click', () => drawerEl.classList.add('collapsed'));
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.key.toLowerCase() === 'h') toggleDrawer();
+    });
 
-      if (viewMode === "bug") {
-        // Scorebug-only screen for OBS: hide all UI controls and keep transparent background
-        document.getElementById("topBar").classList.add("hidden");
-        document.getElementById("controlPanel").classList.add("hidden");
-        document.getElementById("exitBroadcastBtn").classList.add("hidden");
-        initWebRTC();
-      } else {
-        // Control screen: ensure URL includes ?view=control&code=... and show pairing URLs
-        updateUrlDisplays();
-        initWebRTC();
+    // Background mode buttons
+    document.querySelectorAll('[data-bg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.body.className = btn.dataset.bg;
+        document.querySelectorAll('[data-bg]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
 
-        // Auto-start polling data.json (or URL ?data=... / ?feed=... override)
-        const initialUrl = getInitialFeedUrl();
-        window.startPolling(initialUrl, document.getElementById("pollIntervalInput").value, true);
+    // Action buttons
+    document.getElementById('toggleBugBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.meta.visible = !currentRawJson.meta.visible;
+      renderFromRaw(currentRawJson);
+    });
+
+    document.getElementById('togglePossBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.possession = currentRawJson.possession === 'home' ? 'away' : 'home';
+      renderFromRaw(currentRawJson);
+    });
+
+    document.getElementById('toggleBonusAwayBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.away.bonus = !currentRawJson.away.bonus;
+      renderFromRaw(currentRawJson);
+    });
+
+    document.getElementById('toggleBonusHomeBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.home.bonus = !currentRawJson.home.bonus;
+      renderFromRaw(currentRawJson);
+    });
+
+    document.querySelectorAll('[data-ticker]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        manualOverride = true;
+        currentRawJson.meta.ticker = btn.dataset.ticker;
+        renderFromRaw(currentRawJson);
+      });
+    });
+
+    document.getElementById('toggleClockBtn').addEventListener('click', () => {
+      setClockRunning(!currentRawJson.clock.running);
+    });
+
+    const QUARTERS = ['1ST', '2ND', '3RD', '4TH', 'OT', '2OT'];
+    const HALVES = ['1ST', '2ND', 'OT', '2OT'];
+    document.getElementById('nextQuarterBtn').addEventListener('click', () => {
+      manualOverride = true;
+      const seq = activeFormatMode === 'halves' ? HALVES : QUARTERS;
+      const cur = String(currentRawJson.clock.quarter || '1ST').replace(' HALF', '');
+      const idx = seq.indexOf(cur);
+      currentRawJson.clock.quarter = seq[(idx + 1) % seq.length];
+      renderFromRaw(currentRawJson);
+    });
+
+    document.getElementById('shotSubBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.clock.shotClock = Math.max(0, Number(currentRawJson.clock.shotClock) - 1);
+      renderFromRaw(currentRawJson);
+    });
+
+    document.getElementById('shotResetBtn').addEventListener('click', () => {
+      manualOverride = true;
+      currentRawJson.clock.shotClock = 24;
+      renderFromRaw(currentRawJson);
+    });
+
+    document.querySelectorAll('[data-score]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        manualOverride = true;
+        const [team, pts] = btn.dataset.score.split(':');
+        currentRawJson[team].score = Number(currentRawJson[team].score) + Number(pts);
+        renderFromRaw(currentRawJson);
+      });
+    });
+
+    // Live JSON Editor
+    document.getElementById('applyJsonBtn').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(jsonEditor.value);
+        manualOverride = true;
+        renderFromRaw(parsed, false);
+        jsonStatus.textContent = 'Applied ✓';
+        jsonStatus.className = 'json-status ok';
+      } catch (err) {
+        jsonStatus.textContent = err.message;
+        jsonStatus.className = 'json-status err';
       }
     });
+
+    document.getElementById('resetJsonBtn').addEventListener('click', () => {
+      manualOverride = false;
+      setClockRunning(false);
+      renderFromRaw(JSON.parse(JSON.stringify(SAMPLE_RAW_JSON)), true);
+      jsonStatus.textContent = 'Reset to Sample';
+      jsonStatus.className = 'json-status';
+    });
+
+    // Initialize
+    populateTeamDropdowns();
+    renderFromRaw(currentRawJson, true);
+    fetchExternalJson();
+    setInterval(fetchExternalJson, POLL_INTERVAL_MS);
   </script>
 </body>
 </html>
