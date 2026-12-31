@@ -604,7 +604,7 @@
         visible: meta.visible !== undefined ? Boolean(meta.visible) : true,
         ticker: typeof meta.ticker === 'string' ? meta.ticker : '',
         format: activeFormatMode,
-        quarter: formatPeriodLabel(clock.period ?? clock.quarter ?? '1', activeFormatMode),
+        quarter: formatPeriodLabel(clock.Period ?? clock.quarter ?? '1', activeFormatMode),
         gameClock: String(clock.gameClock ?? '12:00'),
         shotClock: Number.isFinite(Number(clock.shotClock)) ? Number(clock.shotClock) : 24,
         clockRunning: Boolean(clock.running),
