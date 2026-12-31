@@ -1,80 +1,80 @@
-TEAM_REGISTRY = {
-      UAFS: {
-        name: "Arkansas–Fort Smith",
-        abbr: "UAFS",
-        color: "#002F6C",
-        logo: "https://themiaa.com/images/2026/8/25/UAFS_Lions.png?width=100&height=100"
-      },
-      UCM: {
-        name: "Central Missouri",
-        abbr: "UCM",
-        color: "#CF202E",
-        logo: "https://themiaa.com/images/logos/Central-Missouri.png?width=100&height=100"
-      },
-      UCO: {
-        name: "Central Oklahoma",
-        abbr: "UCO",
-        color: "#003087",
-        logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
-      },
-      ESU: {
-        name: "Emporia State",
-        abbr: "ESU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2021/2/3/Emporia_State_Power_E.png?width=100&height=100"
-      },
-      FHSU: {
-        name: "Fort Hays State",
-        abbr: "FHSU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2022/10/12/FHSU_TIGER.png?width=100&height=100"
-      },
-      MSSU: {
-        name: "Missouri Southern",
-        abbr: "MSSU",
-        color: "#00693E",
-        logo: "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
-      },
-      MWSU: {
-        name: "Missouri Western",
-        abbr: "MWSU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2026/9/28/MoWest_Athletics_Griffon_Black.png?width=100&height=100"
-      },
-      UNK: {
-        name: "Nebraska Kearney",
-        abbr: "UNK",
-        color: "#0033A0",
-        logo: "https://themiaa.com/images/logos/Nebraska-Lopers_Logo.png?width=100&height=100"
-      },
-      NSU: {
-        name: "Northeastern State",
-        abbr: "NSU",
-        color: "#006341",
-        logo: "https://themiaa.com/images/2025/4/4/NSU_RiverHawks.png?width=100&height=100"
-      },
-      NWMS: {
-        name: "Northwest Missouri",
-        abbr: "NWMS",
-        color: "#006747",
-        logo: "https://themiaa.com/images/logos/Northwest-Missouri-State.png?width=100&height=100"
-      },
-      PSU: {
-        name: "Pittsburg State",
-        abbr: "PSU",
-        color: "#C8102E",
-        logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
-      },
-      RSU: {
-        name: "Rogers State",
-        abbr: "RSU",
-        color: "#002B5C",
-        logo: "https://themiaa.com/images/logos/Rogers_State.png?width=100&height=100"
-      },
-      WU: {
-        name: "Washburn",
-        abbr: "WU",
-        color: "#003865",
-        logo: "https://themiaa.com/images/2024/8/26/Washburn_Logo_2024.png?width=100&height=100"
-      }
-    };
+{
+"UAFS": {
+"name": "Arkansas–Fort Smith",
+"abbr": "UAFS",
+"color": "#002F6C",
+"logo": "https://themiaa.com/images/2026/8/25/UAFS_Lions.png?width=100&height=100"
+},
+"UCM": {
+"name": "Central Missouri",
+"abbr": "UCM",
+"color": "#CF202E",
+"logo": "https://themiaa.com/images/logos/Central-Missouri.png?width=100&height=100"
+},
+"UCO": {
+"name": "Central Oklahoma",
+"abbr": "UCO",
+"color": "#003087",
+"logo": "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
+},
+"ESU": {
+"name": "Emporia State",
+"abbr": "ESU",
+"color": "#000000",
+"logo": "https://themiaa.com/images/2021/2/3/Emporia_State_Power_E.png?width=100&height=100"
+},
+"FHSU": {
+"name": "Fort Hays State",
+"abbr": "FHSU",
+"color": "#000000",
+"logo": "https://themiaa.com/images/2022/10/12/FHSU_TIGER.png?width=100&height=100"
+},
+"MSSU": {
+"name": "Missouri Southern",
+"abbr": "MSSU",
+"color": "#00693E",
+"logo": "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
+},
+"MWSU": {
+"name": "Missouri Western",
+"abbr": "MWSU",
+"color": "#000000",
+"logo": "https://themiaa.com/images/2026/9/28/MoWest_Athletics_Griffon_Black.png?width=100&height=100"
+},
+"UNK": {
+"name": "Nebraska Kearney",
+"abbr": "UNK",
+"color": "#0033A0",
+"logo": "https://themiaa.com/images/logos/Nebraska-Lopers_Logo.png?width=100&height=100"
+},
+"NSU": {
+"name": "Northeastern State",
+"abbr": "NSU",
+"color": "#006341",
+"logo": "https://themiaa.com/images/2025/4/4/NSU_RiverHawks.png?width=100&height=100"
+},
+"NWMS": {
+"name": "Northwest Missouri",
+"abbr": "NWMS",
+"color": "#006747",
+"logo": "https://themiaa.com/images/logos/Northwest-Missouri-State.png?width=100&height=100"
+},
+"PSU": {
+"name": "Pittsburg State",
+"abbr": "PSU",
+"color": "#C8103E",
+"logo": "https://themiaa.com/images/logos/q1.png?width=100&height=100"
+},
+"RSU": {
+"name": "Rogers State",
+"abbr": "RSU",
+"color": "#002B5C",
+"logo": "https://themiaa.com/images/logos/Rogers_State.png?width=100&height=100"
+},
+"WU": {
+"name": "Washburn",
+"abbr": "WU",
+"color": "#003865",
+"logo": "https://themiaa.com/images/2024/8/26/Washburn_Logo_2024.png?width=100&height=100"
+}
+}

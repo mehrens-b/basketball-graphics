@@ -3,14 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Broadcast Basketball Score Bug (Web Components)</title>
-  <!-- Crisp Broadcast Typography -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+  <title>Basketball Broadcast Score Bug</title>
   <style>
     :root {
-      --bg-mode: transparent;
+      --bg-dark: #0b0e14;
+      --bg-panel: #141923;
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-gold: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-green: #10b981;
+      --bug-scale: 1;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Roboto Mono", ui-monospace, SFMono-Regular, monospace;
     }
 
     * {
@@ -23,709 +29,510 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
       background: transparent;
-      color: #f8fafc;
-      transition: background 0.3s ease;
     }
 
-    /* Background Preview Modes (Disabled automatically when ?obs=true) */
-    body.bg-transparent {
-      background: transparent;
-    }
-    body.bg-grid {
-      background-color: #111827;
-      background-image:
-        linear-gradient(45deg, #1f2937 25%, transparent 25%),
-        linear-gradient(-45deg, #1f2937 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #1f2937 75%),
-        linear-gradient(-45deg, transparent 75%, #1f2937 75%);
-      background-size: 24px 24px;
-      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
-    }
-    body.bg-chroma {
-      background: #00b140;
-    }
-    body.bg-court {
+    /* Preview backdrop when NOT in OBS mode */
+    body.preview-mode {
       background:
-        radial-gradient(circle at 50% 40%, rgba(251, 146, 60, 0.22), transparent 55%),
-        linear-gradient(135deg, #0f172a 0%, #1e293b 45%, #334155 100%);
+        radial-gradient(circle at 20% 20%, rgba(30, 41, 59, 0.85), rgba(11, 14, 20, 0.96)),
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.02) 0px,
+          rgba(255, 255, 255, 0.02) 2px,
+          transparent 2px,
+          transparent 14px
+        );
     }
 
-    /* Stage Positioning for Score Bug */
-    .broadcast-stage {
-      position: relative;
-      width: 100%;
-      height: 100%;
+    /* Stage anchors the score bug at bottom-center for clean OBS capture */
+    .stage {
+      position: fixed;
+      inset: 0;
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      padding-bottom: 42px;
-      padding-left: 16px;
-      padding-right: 16px;
+      padding-bottom: 34px;
       pointer-events: none;
     }
 
-    /* Compact floating toggle pill for Debug Drawer */
-    .drawer-toggle-btn {
+    basketball-scorebug {
+      display: inline-block;
+      transform: scale(var(--bug-scale, 1));
+      transform-origin: bottom center;
+      transition: transform 0.2s ease;
+      pointer-events: auto;
+    }
+
+    /* Collapsible Control & Debug Deck (hidden when ?obs=true or H pressed) */
+    .control-deck {
       position: fixed;
       top: 16px;
-      right: 16px;
-      z-index: 1000;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f1f5f9;
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
+      left: 16px;
+      width: 340px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: rgba(15, 20, 29, 0.92);
       backdrop-filter: blur(12px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-      transition: all 0.2s ease;
-      pointer-events: auto;
-    }
-    .drawer-toggle-btn:hover {
-      background: rgba(30, 41, 59, 0.96);
-      border-color: rgba(255, 255, 255, 0.3);
-      transform: translateY(-1px);
-    }
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #22c55e;
-      box-shadow: 0 0 8px #22c55e;
-    }
-    .status-dot.fallback {
-      background: #f59e0b;
-      box-shadow: 0 0 8px #f59e0b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      z-index: 9999;
+      font-size: 12px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
-    /* Collapsible Control / Debug Drawer */
-    .control-drawer {
-      position: fixed;
-      top: 60px;
-      right: 16px;
-      bottom: 16px;
-      width: min(390px, calc(100vw - 32px));
-      z-index: 999;
-      background: rgba(9, 13, 22, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transform: translateX(0);
-      opacity: 1;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-      pointer-events: auto;
-    }
-    .control-drawer.collapsed {
-      transform: translateX(calc(100% + 24px));
+    .control-deck.hidden {
       opacity: 0;
+      transform: translateY(-10px);
       pointer-events: none;
     }
 
-    /* Hide all debug UI in OBS mode (?obs=true) */
-    body.obs-mode .drawer-toggle-btn,
-    body.obs-mode .control-drawer {
-      display: none !important;
-    }
-
-    .drawer-header {
-      padding: 14px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    .deck-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
     }
-    .drawer-title {
+
+    .deck-title {
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #f8fafc;
-    }
-    .drawer-sub {
-      font-size: 11px;
-      color: #94a3b8;
-      margin-top: 2px;
+      color: var(--text-primary);
     }
 
-    .drawer-body {
-      padding: 14px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      flex: 1;
-    }
-
-    .panel-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .section-label {
+    .deck-badge {
       font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: #94a3b8;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
     }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+    .deck-badge.fallback {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
     }
-    .btn-grid-2 {
+
+    .deck-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .deck-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
-    .btn-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
-    .ctrl-btn {
-      padding: 7px 10px;
-      border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(30, 41, 59, 0.7);
-      color: #e2e8f0;
-      font-family: 'Inter', sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .ctrl-btn:hover {
-      background: rgba(51, 65, 85, 0.9);
-      border-color: rgba(255, 255, 255, 0.28);
-    }
-    .ctrl-btn.active {
-      background: #2563eb;
-      border-color: #60a5fa;
-      color: #ffffff;
-    }
-    .ctrl-btn.danger {
-      background: rgba(185, 28, 28, 0.35);
-      border-color: rgba(248, 113, 113, 0.35);
-      color: #fecaca;
-    }
-    .ctrl-btn.danger:hover {
-      background: rgba(220, 38, 38, 0.55);
-    }
-    .ctrl-btn.primary {
-      background: #0284c7;
-      border-color: #38bdf8;
-      color: #ffffff;
-    }
-    .ctrl-btn.primary:hover {
-      background: #0369a1;
-    }
-
-    .ctrl-select {
-      width: 100%;
-      padding: 6px 8px;
-      border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(15, 23, 42, 0.92);
-      color: #f1f5f9;
-      font-family: 'Inter', sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      outline: none;
-      cursor: pointer;
-    }
-    .ctrl-select:focus {
-      border-color: #38bdf8;
-    }
-
-    .json-editor {
-      width: 100%;
-      min-height: 210px;
-      resize: vertical;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(2, 6, 23, 0.9);
-      color: #a5f3fc;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      line-height: 1.45;
-      padding: 10px;
-      outline: none;
-    }
-    .json-editor:focus {
-      border-color: #38bdf8;
-    }
-    .json-status {
-      font-size: 11px;
-      color: #94a3b8;
-    }
-    .json-status.err {
-      color: #f87171;
-    }
-    .json-status.ok {
-      color: #4ade80;
-    }
-
-    .hotkey-hint {
+    .deck-label {
       font-size: 10px;
-      color: #64748b;
-      text-align: center;
-      padding: 10px 16px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
     }
-    .hotkey-hint kbd {
-      background: rgba(255, 255, 255, 0.1);
-      padding: 1px 5px;
-      border-radius: 4px;
-      color: #cbd5e1;
-      font-family: ui-monospace, monospace;
+
+    select, button, input[type="range"] {
+      font-family: inherit;
+    }
+
+    .deck-select {
+      width: 100%;
+      background: #0b0e14;
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .deck-select:focus {
+      border-color: var(--accent-gold);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .deck-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .deck-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .deck-btn.active {
+      background: var(--accent-gold);
+      color: #0b0e14;
+      border-color: var(--accent-gold);
+    }
+
+    .deck-hint {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .deck-hint code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      color: #e2e8f0;
     }
   </style>
 </head>
-<body class="bg-court">
-
-  <!-- Broadcast Stage -->
-  <div class="broadcast-stage">
+<body>
+  <div class="stage">
     <basketball-scorebug id="scorebug"></basketball-scorebug>
   </div>
 
-  <!-- Floating Toggle Button -->
-  <button id="drawerToggle" class="drawer-toggle-btn" title="Toggle Broadcast Controls (H)">
-    <span id="feedDot" class="status-dot fallback"></span>
-    <span>Controls</span>
-  </button>
-
-  <!-- Collapsible Broadcast Control & Debug Drawer -->
-  <aside id="controlDrawer" class="control-drawer">
-    <div class="drawer-header">
-      <div>
-        <div class="drawer-title">Broadcast Control Deck</div>
-        <div class="drawer-sub" id="feedStatusText">Source: Fallback Sample Data</div>
-      </div>
-      <button id="closeDrawerBtn" class="ctrl-btn">Hide</button>
+  <!-- Collapsible Broadcast Control & Debug Deck -->
+  <aside class="control-deck" id="controlDeck" aria-label="Broadcast Control Deck">
+    <div class="deck-header">
+      <span class="deck-title">Score Bug Control Deck</span>
+      <span class="deck-badge fallback" id="feedStatusBadge">SAMPLE</span>
     </div>
 
-    <div class="drawer-body">
-      <!-- Background Preview -->
-      <div class="panel-section">
-        <div class="section-label">Preview Backdrop</div>
-        <div class="btn-grid-2">
-          <button class="ctrl-btn" data-bg="bg-transparent">Transparent</button>
-          <button class="ctrl-btn" data-bg="bg-grid">Alpha Grid</button>
-          <button class="ctrl-btn" data-bg="bg-chroma">Chroma Green</button>
-          <button class="ctrl-btn active" data-bg="bg-court">Dark Feed</button>
-        </div>
-      </div>
-
-      <!-- Format & Team Registry Overrides -->
-      <div class="panel-section">
-        <div class="section-label">
-          <span>Period Format & Teams</span>
-          <span id="formatBadge" class="json-status">QUARTERS</span>
-        </div>
-        <div class="btn-grid-2">
-          <button id="fmtQuartersBtn" class="ctrl-btn active">Quarters (WBB/NBA)</button>
-          <button id="fmtHalvesBtn" class="ctrl-btn">Halves (MBB)</button>
-        </div>
-        <div class="btn-grid-2">
-          <select id="awayTeamSelect" class="ctrl-select" title="Override Away Team"></select>
-          <select id="homeTeamSelect" class="ctrl-select" title="Override Home Team"></select>
-        </div>
-      </div>
-
-      <!-- Visibility & Ticker -->
-      <div class="panel-section">
-        <div class="section-label">Graphics & Flags</div>
-        <div class="btn-grid-2">
-          <button id="toggleBugBtn" class="ctrl-btn primary">Hide Bug</button>
-          <button id="togglePossBtn" class="ctrl-btn">Toggle Possession</button>
-          <button id="toggleBonusAwayBtn" class="ctrl-btn">Away Bonus</button>
-          <button id="toggleBonusHomeBtn" class="ctrl-btn">Home Bonus</button>
-        </div>
-        <div class="btn-grid-3">
-          <button class="ctrl-btn" data-ticker="TIMEOUT • FULL">Timeout</button>
-          <button class="ctrl-btn" data-ticker="COACH'S CHALLENGE">Challenge</button>
-          <button class="ctrl-btn" data-ticker="">Clear Flag</button>
-        </div>
-      </div>
-
-      <!-- Clock & Quarter Simulation -->
-      <div class="panel-section">
-        <div class="section-label">Clock & Period</div>
-        <div class="btn-grid-2">
-          <button id="toggleClockBtn" class="ctrl-btn primary">Start Clock</button>
-          <button id="nextQuarterBtn" class="ctrl-btn">Next Period</button>
-          <button id="shotSubBtn" class="ctrl-btn">Shot Clock -1s</button>
-          <button id="shotResetBtn" class="ctrl-btn">Reset Shot (24s)</button>
-        </div>
-      </div>
-
-      <!-- Score Simulation -->
-      <div class="panel-section">
-        <div class="section-label">Quick Score Bump</div>
-        <div class="btn-grid-2">
-          <div class="btn-row">
-            <button class="ctrl-btn" data-score="away:1">A +1</button>
-            <button class="ctrl-btn" data-score="away:2">A +2</button>
-            <button class="ctrl-btn" data-score="away:3">A +3</button>
-          </div>
-          <div class="btn-row">
-            <button class="ctrl-btn" data-score="home:1">H +1</button>
-            <button class="ctrl-btn" data-score="home:2">H +2</button>
-            <button class="ctrl-btn" data-score="home:3">H +3</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Live JSON Editor -->
-      <div class="panel-section">
-        <div class="section-label">
-          <span>Live JSON Input (mapGameData)</span>
-          <span id="jsonStatus" class="json-status">Ready</span>
-        </div>
-        <textarea id="jsonEditor" class="json-editor" spellcheck="false"></textarea>
-        <div class="btn-grid-2">
-          <button id="applyJsonBtn" class="ctrl-btn primary">Apply JSON</button>
-          <button id="resetJsonBtn" class="ctrl-btn danger">Reset Sample</button>
-        </div>
+    <div class="deck-row">
+      <span class="deck-label">Period Format (?format=)</span>
+      <div class="btn-group">
+        <button class="deck-btn" id="btnHalves" type="button">Halves (MBB)</button>
+        <button class="deck-btn" id="btnQuarters" type="button">Quarters (WBB / NBA)</button>
       </div>
     </div>
 
-    <div class="hotkey-hint">
-      Press <kbd>H</kbd> to toggle drawer &bull; <kbd>?obs=true&amp;format=halves&amp;away=MSSU&amp;home=PITT</kbd>
+    <div class="deck-grid">
+      <div class="deck-row" style="margin-bottom:0;">
+        <label class="deck-label" for="awayTeamSelect">Away Team (?away=)</label>
+        <select class="deck-select" id="awayTeamSelect"></select>
+      </div>
+      <div class="deck-row" style="margin-bottom:0;">
+        <label class="deck-label" for="homeTeamSelect">Home Team (?home=)</label>
+        <select class="deck-select" id="homeTeamSelect"></select>
+      </div>
+    </div>
+
+    <div class="deck-row">
+      <label class="deck-label" for="scaleSlider">
+        Scale (?scale=) — <span id="scaleValue">1.00</span>x
+      </label>
+      <input type="range" id="scaleSlider" min="0.5" max="2.0" step="0.05" value="1" />
+    </div>
+
+    <div class="deck-row">
+      <span class="deck-label">Quick Live Test Actions</span>
+      <div class="btn-group">
+        <button class="deck-btn" id="btnAwayScore" type="button">+2 Away</button>
+        <button class="deck-btn" id="btnHomeScore" type="button">+2 Home</button>
+        <button class="deck-btn" id="btnTogglePoss" type="button">Flip Poss</button>
+      </div>
+      <div class="btn-group" style="margin-top:4px;">
+        <button class="deck-btn" id="btnToggleBonus" type="button">Toggle Bonus</button>
+        <button class="deck-btn" id="btnToggleTO" type="button">Timeout Banner</button>
+      </div>
+    </div>
+
+    <div class="deck-hint">
+      Press <code>H</code> to hide/show this panel.<br />
+      OBS URL example:<br />
+      <code>scorebug.html?obs=true&amp;format=halves&amp;scale=1.1</code>
     </div>
   </aside>
 
   <script>
-    /**
-     * =========================================================================
-     * 1. SUPPORTED URL PARAMETERS & CONFIGURATION
-     * =========================================================================
-     * ?obs=true             Hides debug UI and sets transparent background
-     * ?away=MSSU            Overrides away team from TEAM_REGISTRY (case-insensitive)
-     * ?home=PITT            Overrides home team from TEAM_REGISTRY (case-insensitive)
-     * ?format=halves        Men's college basketball halves (1ST HALF, 2ND HALF, OT)
-     *                       Aliases: halves, half, men, mbb
-     * ?format=quarters      Women's/NBA quarters (1ST, 2ND, 3RD, 4TH, OT) [default]
-     *                       Aliases: quarters, quarter, qtr, women, wbb, nba
-     * ?data=./custom.json   Custom JSON polling endpoint (default: ./data.json)
-     */
+    /*************************************************************************
+     * 1. URL PARAMETERS & GLOBAL CONFIG
+     *************************************************************************/
     const urlParams = new URLSearchParams(window.location.search);
-    const DATA_SOURCE_URL = urlParams.get('data') || './data.json';
-    const POLL_INTERVAL_MS = 100;
+
+    const IS_OBS_MODE = urlParams.get('obs') === 'true' || urlParams.get('obs') === '1';
+    const DATA_URL = urlParams.get('data') || './data.json';
+    const SCHOOLS_URL = urlParams.get('schools') || './schools.json';
+    const POLL_INTERVAL_MS = Math.max(100, parseInt(urlParams.get('interval') || '250', 10) || 250);
+
+    // Clamp ?scale= between 0.25 and 3.0
+    const parsedScale = parseFloat(urlParams.get('scale'));
+    let BUG_SCALE = Number.isFinite(parsedScale)
+      ? Math.min(3.0, Math.max(0.25, parsedScale))
+      : 1;
+
+    let awayRegistryOverride = (urlParams.get('away') || '').trim().toUpperCase();
+    let homeRegistryOverride = (urlParams.get('home') || '').trim().toUpperCase();
 
     /**
-     * =========================================================================
-     * 1B. HARDCODED TEAM REGISTRY (TEAM_REGISTRY)
-     * =========================================================================
-     * Add your teams here keyed by short abbreviation/slug (UPPERCASE).
-     * When ?away=KEY or ?home=KEY is passed in the URL, or when a team code
-     * matches in JSON, its name, abbr, color, and logo will be applied.
-     * If `logo` is empty or fails to load, a clean SVG monogram renders automatically.
+     * Normalizes ?format= URL parameter into either 'halves' or 'quarters'.
      */
-    const TEAM_REGISTRY = {
-      UAFS: {
-        name: "Arkansas–Fort Smith",
-        abbr: "UAFS",
-        color: "#002F6C",
-        logo: "https://themiaa.com/images/2026/8/25/UAFS_Lions.png?width=100&height=100"
-      },
-      UCM: {
-        name: "Central Missouri",
-        abbr: "UCM",
-        color: "#CF202E",
-        logo: "https://themiaa.com/images/logos/Central-Missouri.png?width=100&height=100"
-      },
-      UCO: {
-        name: "Central Oklahoma",
-        abbr: "UCO",
-        color: "#003087",
-        logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
-      },
-      ESU: {
-        name: "Emporia State",
-        abbr: "ESU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2021/2/3/Emporia_State_Power_E.png?width=100&height=100"
-      },
-      FHSU: {
-        name: "Fort Hays State",
-        abbr: "FHSU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2022/10/12/FHSU_TIGER.png?width=100&height=100"
-      },
-      MSSU: {
-        name: "Missouri Southern",
-        abbr: "MSSU",
-        color: "#00693E",
-        logo: "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
-      },
-      MWSU: {
-        name: "Missouri Western",
-        abbr: "MWSU",
-        color: "#000000",
-        logo: "https://themiaa.com/images/2026/9/28/MoWest_Athletics_Griffon_Black.png?width=100&height=100"
-      },
-      UNK: {
-        name: "Nebraska Kearney",
-        abbr: "UNK",
-        color: "#0033A0",
-        logo: "https://themiaa.com/images/logos/Nebraska-Lopers_Logo.png?width=100&height=100"
-      },
-      NSU: {
-        name: "Northeastern State",
-        abbr: "NSU",
-        color: "#006341",
-        logo: "https://themiaa.com/images/2025/4/4/NSU_RiverHawks.png?width=100&height=100"
-      },
-      NWMS: {
-        name: "Northwest Missouri",
-        abbr: "NWMS",
-        color: "#006747",
-        logo: "https://themiaa.com/images/logos/Northwest-Missouri-State.png?width=100&height=100"
-      },
-      PSU: {
-        name: "Pittsburg State",
-        abbr: "PSU",
-        color: "#C8102E",
-        logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
-      },
-      RSU: {
-        name: "Rogers State",
-        abbr: "RSU",
-        color: "#002B5C",
-        logo: "https://themiaa.com/images/logos/Rogers_State.png?width=100&height=100"
-      },
-      WU: {
-        name: "Washburn",
-        abbr: "WU",
-        color: "#003865",
-        logo: "https://themiaa.com/images/2024/8/26/Washburn_Logo_2024.png?width=100&height=100"
+    function resolveFormatMode(rawFormat) {
+      const val = String(rawFormat || '').trim().toLowerCase();
+      if (['quarter', 'quarters', 'qtr', 'qtrs', 'wbb', 'women', 'nba', 'wnba'].includes(val)) {
+        return 'quarters';
       }
-    };
-
-/*
-    const TEAM_REGISTRY = {
-      MSSU: {
-        name: "Missouri Southern",
-        abbr: "MSSU",
-        color: "#00693E",
-        logo: "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
-      },
-      PSU: {
-        name: "Pittsburg State",
-        abbr: "PSU",
-        color: "#FFFF00",
-        logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
-      },
-      UCO: {
-        name: "University of Central Oklahoma",
-        abbr: "UCO",
-        color: "#003366",
-        logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
-      },
-      FHSU: {
-        name: "For Hayes State University",
-        abbr: "FHSU",
-        color: "#fdb913",
-        logo: "https://mssulions.com/images/logos/fhs.png?width=80&height=80&mode=max"
-      },
-      DUKE: {
-        name: "Duke",
-        abbr: "DUKE",
-        color: "#003087",
-        logo: "./logos/duke.png"
-      },
-      UNC: {
-        name: "North Carolina",
-        abbr: "UNC",
-        color: "#7BAFD4",
-        logo: "./logos/unc.png"
-      },
-      BOS: {
-        name: "Celtics",
-        abbr: "BOS",
-        color: "#007A33",
-        logo: "./logos/bos.png"
-      },
-      LAL: {
-        name: "Lakers",
-        abbr: "LAL",
-        color: "#552583",
-        logo: "./logos/lal.png"
-      }
-    };
-*/
-    function parseFormatParam(val) {
-      const clean = String(val || '').trim().toLowerCase();
-      if (['halves', 'half', 'men', 'mbb'].includes(clean)) return 'halves';
-      return 'quarters';
+      return 'halves';
     }
 
-    function lookupTeam(key) {
-      if (!key) return null;
-      return TEAM_REGISTRY[String(key).trim().toUpperCase()] || null;
-    }
+    let activeFormatMode = resolveFormatMode(urlParams.get('format') || 'halves');
 
-    function formatPeriodLabel(rawPeriod, formatMode) {
-      const str = String(rawPeriod ?? '1').trim().toUpperCase();
-      // Preserve explicit OT strings (e.g., "OT", "2OT", "3OT")
-      if (str.includes('OT')) return str;
-
-      const num = parseInt(str, 10);
-      if (Number.isNaN(num)) return str;
-
-      if (formatMode === 'halves') {
-        if (num <= 1) return '1ST HALF';
-        if (num === 2) return '2ND HALF';
-        const otNum = num - 2;
-        return otNum === 1 ? 'OT' : `${otNum}OT`;
-      }
-
-      // Default: quarters
-      if (num <= 1) return '1ST';
-      if (num === 2) return '2ND';
-      if (num === 3) return '3RD';
-      if (num === 4) return '4TH';
-      const otNum = num - 4;
-      return otNum === 1 ? 'OT' : `${otNum}OT`;
-    }
-
-    let activeFormatMode = parseFormatParam(urlParams.get('format'));
-    let awayRegistryOverride = urlParams.get('away') ? urlParams.get('away').trim().toUpperCase() : null;
-    let homeRegistryOverride = urlParams.get('home') ? urlParams.get('home').trim().toUpperCase() : null;
-
-    const SAMPLE_RAW_JSON = {
-      meta: {
-        league: "NBA",
-        broadcastTag: "ESPN",
-        visible: true,
-        ticker: "4TH QTR • FINAL 2 MINUTES"
-      },
-      clock: {
-        quarter: "4TH",
-        gameClock: "1:42",
-        shotClock: 8,
-        running: false
-      },
-      possession: "home", // "away" | "home" | null
-      away: {
-        code: "BOS",
-        name: "Celtics",
-        record: "48-13",
-        score: 108,
-        color: "#007A33",
-        secondaryColor: "#BA9653",
-        logo: "",
-        timeouts: 3,
-        maxTimeouts: 4,
-        fouls: 4,
-        bonus: true
-      },
-      home: {
-        code: "LAL",
-        name: "Lakers",
-        record: "41-21",
-        score: 110,
-        color: "#552583",
-        secondaryColor: "#FDB927",
-        logo: "",
-        timeouts: 2,
-        maxTimeouts: 4,
-        fouls: 3,
-        bonus: false
-      }
+    /*************************************************************************
+     * 2. TEAM REGISTRY (Loaded from external schools.json with MIAA fallback)
+     *************************************************************************/
+    const DEFAULT_TEAM_REGISTRY = {
+      UARK: { name: "Arkansas–Fort Smith", abbr: "UAFS", color: "#002F6C", logo: "./logos/uafs.png" },
+      UCM:  { name: "Central Missouri",    abbr: "UCM",  color: "#CF202E", logo: "./logos/ucm.png" },
+      UCO:  { name: "Central Oklahoma",    abbr: "UCO",  color: "#003087", logo: "./logos/uco.png" },
+      ESU:  { name: "Emporia State",       abbr: "ESU",  color: "#000000", logo: "./logos/esu.png" },
+      FHSU: { name: "Fort Hays State",     abbr: "FHSU", color: "#000000", logo: "./logos/fhsu.png" },
+      MSSU: { name: "Missouri Southern",   abbr: "MSSU", color: "#00693E", logo: "./logos/mssu.png" },
+      MWSU: { name: "Missouri Western",    abbr: "MWSU", color: "#000000", logo: "./logos/mwsu.png" },
+      UNK:  { name: "Nebraska Kearney",    abbr: "UNK",  color: "#0033A0", logo: "./logos/unk.png" },
+      NSU:  { name: "Northeastern State",  abbr: "NSU",  color: "#006341", logo: "./logos/nsu.png" },
+      NWMS: { name: "Northwest Missouri",  abbr: "NWMS", color: "#006747", logo: "./logos/nwms.png" },
+      PSU:  { name: "Pittsburg State",     abbr: "PSU",  color: "#C8102E", logo: "./logos/psu.png" },
+      RSU:  { name: "Rogers State",        abbr: "RSU",  color: "#002B5C", logo: "./logos/rsu.png" },
+      WU:   { name: "Washburn",            abbr: "WU",   color: "#003865", logo: "./logos/wu.png" }
     };
+
+    let TEAM_REGISTRY = { ...DEFAULT_TEAM_REGISTRY };
 
     /**
-     * =========================================================================
-     * 2. STANDALONE JSON ADAPTER: mapGameData(rawJson)
-     * =========================================================================
-     * Edit ONLY this function if your upstream JSON structure changes.
-     * It normalizes any external feed into the clean internal model expected
-     * by the <basketball-scorebug> Web Component tree.
+     * Looks up a team in TEAM_REGISTRY by key or abbr, with safe fallback.
      */
-    function mapGameData(rawJson) {
-      const safe = rawJson && typeof rawJson === 'object' ? rawJson : {};
-      const meta = safe.meta || {};
-      const clock = safe.clock || {};
-      const away = safe.away || {};
-      const home = safe.home || {};
-
-      // Resolve URL parameter overrides first, then fallback to JSON code lookup
-      const awayReg = lookupTeam(awayRegistryOverride) || lookupTeam(away.code);
-      const homeReg = lookupTeam(homeRegistryOverride) || lookupTeam(home.code);
-
-      const awayCode = awayRegistryOverride && awayReg
-        ? awayReg.abbr
-        : String(away.code ?? awayReg?.abbr ?? 'AWY').toUpperCase();
-      const homeCode = homeRegistryOverride && homeReg
-        ? homeReg.abbr
-        : String(home.code ?? homeReg?.abbr ?? 'HME').toUpperCase();
-
-      d = safe;
-
-      return {
-        visible: meta.visible !== undefined ? Boolean(meta.visible) : true,
-        ticker: typeof meta.ticker === 'string' ? meta.ticker : '',
-        format: activeFormatMode,
-        quarter: formatPeriodLabel(safe.Period ?? clock.quarter ?? '1', activeFormatMode),
-        gameClock: String(safe["Main Clock Time (mm:ss/ss.t )"] ?? '12:00'),
-        shotClock: Number.isFinite(Number(safe["Shot Clock - 2 Digit (SCBD)"])) ? Number(Number(safe["Shot Clock - 2 Digit (SCBD)"])) : 24,
-        clockRunning: Boolean(clock.running),
-        possession: clock.possession ?? safe.possession ?? null, // "away" | "home" | null
-        away: {
-          code: awayCode,
-          name: String(awayRegistryOverride && awayReg ? awayReg.name : (away.name ?? awayReg?.name ?? '')),
-          record: String(away.record ?? ''),
-          score: Number(safe["Guest Team Score"] ?? 0),
-          color: String(awayRegistryOverride && awayReg ? awayReg.color : (away.color ?? awayReg?.color ?? '#007A33')),
-          logo: String(awayRegistryOverride && awayReg ? awayReg.logo : (away.logo ?? awayReg?.logo ?? '')),
-          timeouts: Math.max(0, Number(safe["Guest Time Outs Left - Total"] ?? 3)),
-          maxTimeouts: Math.max(1, Number(4)),
-          fouls: Math.max(0, Number(safe["Guest Team Fouls"] ?? 0)),
-          bonus: Boolean(away.bonus)
-        },
-        home: {
-          code: homeCode,
-          name: String(homeRegistryOverride && homeReg ? homeReg.name : (home.name ?? homeReg?.name ?? '')),
-          record: String(home.record ?? ''),
-          score: Number(safe["Home Team Score"] ?? 0),
-          color: String(homeRegistryOverride && homeReg ? homeReg.color : (home.color ?? homeReg?.color ?? '#552583')),
-          logo: String(homeRegistryOverride && homeReg ? homeReg.logo : (home.logo ?? homeReg?.logo ?? '')),
-          timeouts: Math.max(0, Number(safe["Home Time Outs Left - Total"] ?? 3)),
-          maxTimeouts: Math.max(1, Number(4)),
-          fouls: Math.max(0, Number(safe["Home Team Fouls"] ?? 0)),
-          bonus: Boolean(home.bonus)
+    function lookupTeam(codeOrName, fallbackName, fallbackColor) {
+      const key = String(codeOrName || '').trim().toUpperCase();
+      if (key && TEAM_REGISTRY[key]) {
+        return TEAM_REGISTRY[key];
+      }
+      // Also check matching abbr field
+      for (const entry of Object.values(TEAM_REGISTRY)) {
+        if (String(entry.abbr || '').trim().toUpperCase() === key && key) {
+          return entry;
         }
+      }
+      const cleanName = String(fallbackName || key || 'TEAM').trim();
+      const abbr = cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'TEAM';
+      return {
+        name: cleanName,
+        abbr,
+        color: fallbackColor || '#334155',
+        logo: ''
       };
     }
 
+    async function loadSchoolsRegistry() {
+      try {
+        const res = await fetch(`${SCHOOLS_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json && typeof json === 'object' && Object.keys(json).length > 0) {
+          TEAM_REGISTRY = json;
+        }
+      } catch (err) {
+        console.warn(`[Scorebug] Could not load ${SCHOOLS_URL}, using built-in MIAA fallback.`, err);
+      }
+      populateTeamDropdowns();
+    }
+
     /**
-     * =========================================================================
-     * 3. WEB COMPONENT: <possession-indicator>
-     * =========================================================================
-     * Subtle directional triangle/chevron showing ball possession.
+     * Formats the period label depending on college halves vs. quarters/NBA mode.
      */
+    function formatPeriodLabel(periodNum, rawPeriodText, formatMode) {
+      const num = parseInt(periodNum, 10);
+      const raw = String(rawPeriodText || '').trim().toUpperCase();
+
+      if (raw.includes('OT')) return raw.replace(/\s+/g, '');
+      if (!Number.isFinite(num) || num <= 0) return raw || (formatMode === 'halves' ? '1ST' : 'Q1');
+
+      if (formatMode === 'halves') {
+        if (num === 1) return '1ST';
+        if (num === 2) return '2ND';
+        return num === 3 ? 'OT' : `${num - 2}OT`;
+      } else {
+        if (num <= 4) return `Q${num}`;
+        return num === 5 ? 'OT' : `${num - 4}OT`;
+      }
+    }
+
+    /*************************************************************************
+     * 3. DAKTRONICS JSON ADAPTER — EASY TO REMAP
+     *************************************************************************/
+    function toInt(value, fallback = 0) {
+      const parsed = parseInt(String(value ?? '').trim(), 10);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    }
+
+    function isTruthyFlag(value) {
+      const s = String(value ?? '').trim();
+      return s.length > 0 && s !== '0';
+    }
+
+    function mapGameData(rawJson) {
+      const safe = rawJson && typeof rawJson === 'object' ? rawJson : {};
+      const nestedClock = safe.clock && typeof safe.clock === 'object' ? safe.clock : {};
+
+      // Daktronics RTD team names & abbreviations
+      const guestNameRaw = String(safe["Guest Team Name"] ?? '').trim();
+      const guestAbbrRaw = String(safe["Guest Team Abbreviation"] ?? '').trim();
+      const homeNameRaw  = String(safe["Home Team Name"] ?? '').trim();
+      const homeAbbrRaw  = String(safe["Home Team Abbreviation"] ?? '').trim();
+
+      const awayLookupKey = awayRegistryOverride || guestNameRaw || guestAbbrRaw;
+      const homeLookupKey = homeRegistryOverride || homeNameRaw || homeAbbrRaw;
+
+      const awayMeta = lookupTeam(awayLookupKey, guestNameRaw || guestAbbrRaw || 'AWAY', '#1d4ed8');
+      const homeMeta = lookupTeam(homeLookupKey, homeNameRaw || homeAbbrRaw || 'HOME', '#00693E');
+
+      // Clocks (bracket notation handles spaces/slashes/parentheses safely)
+      const gameClock = String(
+        safe["Main Clock Time (mm:ss/ss.t )"] ??
+        safe["Main Clock Time (mm:ss.t )"] ??
+        nestedClock["Main Clock Time (mm:ss/ss.t )"] ??
+        nestedClock.gameClock ??
+        '20:00'
+      ).trim() || '20:00';
+
+      const shotClock = String(
+        safe["Shot Clock - 2 Digit (SCBD)"] ??
+        safe["Shot Clock - 3 Digit (SCBD)"] ??
+        safe["Shot Clock Time (mm:ss   )"] ??
+        '30'
+      ).trim();
+
+      const periodNum = safe["Period"] ?? '1';
+      const periodText = formatPeriodLabel(
+        periodNum,
+        safe["Period Text ('1st ', 'OT  ', 'OT/2')"],
+        activeFormatMode
+      );
+
+      // Possession indicators
+      const guestPoss =
+        isTruthyFlag(safe["Guest Possession Indicator (' ' or '>')"]) ||
+        isTruthyFlag(safe["Guest Possession Arrow (' ' or '>')"]) ||
+        isTruthyFlag(safe["Guest Possession Text ('    '  or 'POSS'"]);
+
+      const homePoss =
+        isTruthyFlag(safe["Home Possession Indicator (' ' or '<')"]) ||
+        isTruthyFlag(safe["Home Possession Arrow (' ' or '<')"]) ||
+        isTruthyFlag(safe["Home Possession Text ('    ' or 'POSS')"]);
+
+      // Bonus indicators
+      const guestDoubleBonus = isTruthyFlag(safe["Guest 2-shot Bonus Indicator (' ' or '>')"]);
+      const guestBonus = guestDoubleBonus || isTruthyFlag(safe["Guest 1-on-1 Bonus Indicator (' ' or '>')"]) || isTruthyFlag(safe["Guest Bonus Text ('     ' or 'BONUS')"]);
+
+      const homeDoubleBonus = isTruthyFlag(safe["Home 2-shot Bonus Indicator (' ' or '<')"]);
+      const homeBonus = homeDoubleBonus || isTruthyFlag(safe["Home 1-on-1 Bonus Indicator (' ' or '<')"]) || isTruthyFlag(safe["Home Bonus Text ('     ' or 'BONUS')"]);
+
+      // Timeout banner detection
+      const guestTO =
+        isTruthyFlag(safe["Guest Time Out Indicator (' ' or '>')"]) ||
+        isTruthyFlag(safe["Guest Time Out Text ('    ' or 'TIME')"]);
+      const homeTO =
+        isTruthyFlag(safe["Home Time Out Indicator (' ' or '<')"]) ||
+        isTruthyFlag(safe["Home Time Out Text ('    ' or 'TIME')"]);
+
+      let statusText = '';
+      if (guestTO) statusText = `TIMEOUT — ${awayMeta.abbr}`;
+      else if (homeTO) statusText = `TIMEOUT — ${homeMeta.abbr}`;
+
+      return {
+        clock: {
+          time: gameClock,
+          shotClock: shotClock,
+          period: periodText,
+          stopped: isTruthyFlag(safe["Main Clock Stopped (' ' or 's')"])
+        },
+        away: {
+          name: awayMeta.name,
+          abbr: awayMeta.abbr,
+          color: awayMeta.color,
+          logo: awayMeta.logo,
+          score: toInt(safe["Guest Team Score"], 0),
+          timeouts: Math.max(0, toInt(safe["Guest Time Outs Left - Total"], 4)),
+          maxTimeouts: 4,
+          fouls: toInt(safe["Guest Team Fouls"], 0),
+          possession: guestPoss && !homePoss ? true : guestPoss,
+          bonus: guestDoubleBonus ? 'BONUS+' : (guestBonus ? 'BONUS' : '')
+        },
+        home: {
+          name: homeMeta.name,
+          abbr: homeMeta.abbr,
+          color: homeMeta.color,
+          logo: homeMeta.logo,
+          score: toInt(safe["Home Team Score"], 0),
+          timeouts: Math.max(0, toInt(safe["Home Time Outs Left - Total"], 4)),
+          maxTimeouts: 4,
+          fouls: toInt(safe["Home Team Fouls"], 0),
+          possession: homePoss,
+          bonus: homeDoubleBonus ? 'BONUS+' : (homeBonus ? 'BONUS' : '')
+        },
+        statusText
+      };
+    }
+
+    /*************************************************************************
+     * 4. SAMPLE FALLBACK DATA (Matches user's Daktronics data.json format)
+     *************************************************************************/
+    let sampleDaktronicsData = {
+      "Main Clock Time (mm:ss/ss.t )": "14:29",
+      "Main Clock Stopped (' ' or 's')": "",
+      "Home Team Name": "MSSU",
+      "Guest Team Name": "PSU",
+      "Home Team Abbreviation": "HOME",
+      "Guest Team Abbreviation": "PSU",
+      "Home Team Score": "34",
+      "Guest Team Score": "31",
+      "Home Time Outs Left - Total": "3",
+      "Guest Time Outs Left - Total": "4",
+      "Home Time Out Indicator (' ' or '<')": "",
+      "Guest Time Out Indicator (' ' or '>')": "",
+      "Period": "1",
+      "Period Text ('1st ', 'OT  ', 'OT/2')": "1ST",
+      "Shot Clock - 2 Digit (SCBD)": "18",
+      "Home Possession Indicator (' ' or '<')": "<",
+      "Guest Possession Indicator (' ' or '>')": "",
+      "Home 1-on-1 Bonus Indicator (' ' or '<')": "",
+      "Home 2-shot Bonus Indicator (' ' or '<')": "",
+      "Guest 1-on-1 Bonus Indicator (' ' or '>')": "",
+      "Guest 2-shot Bonus Indicator (' ' or '>')": "",
+      "Home Team Fouls": "4",
+      "Guest Team Fouls": "2"
+    };
+
+    /*************************************************************************
+     * 5. WEB COMPONENTS (Modular Shadow DOM Architecture)
+     *************************************************************************/
+
+    /* --- <possession-indicator> --- */
     class PossessionIndicator extends HTMLElement {
       constructor() {
         super();
@@ -738,434 +545,34 @@
               justify-content: center;
               width: 14px;
               height: 14px;
-              opacity: 0;
-              transform: scale(0.75);
-              transition: opacity 0.22s ease, transform 0.22s ease;
-            }
-            :host([active]) {
-              opacity: 1;
-              transform: scale(1);
             }
             .arrow {
               width: 0;
               height: 0;
               border-top: 5px solid transparent;
               border-bottom: 5px solid transparent;
-              filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.8));
-              animation: pulse 1.6s ease-in-out infinite;
+              border-left: 8px solid #fbbf24;
+              opacity: 0;
+              transform: scale(0.7);
+              filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
+              transition: opacity 0.2s ease, transform 0.2s ease;
+            }
+            :host([active]) .arrow {
+              opacity: 1;
+              transform: scale(1);
             }
             :host([direction="left"]) .arrow {
+              border-left: none;
               border-right: 8px solid #fbbf24;
             }
-            :host([direction="right"]) .arrow {
-              border-left: 8px solid #fbbf24;
-            }
-            @keyframes pulse {
-              0%, 100% { opacity: 1; transform: translateX(0); }
-              50% { opacity: 0.55; }
-            }
           </style>
-          <div class="arrow"></div>
+          <div class="arrow" aria-hidden="true"></div>
         `;
-      }
-
-      setState(active, direction) {
-        if (direction) this.setAttribute('direction', direction);
-        if (active) this.setAttribute('active', '');
-        else this.removeAttribute('active');
       }
     }
     customElements.define('possession-indicator', PossessionIndicator);
 
-    /**
-     * =========================================================================
-     * 4. WEB COMPONENT: <team-plate>
-     * =========================================================================
-     * Reusable component for Away and Home teams.
-     */
-    class TeamPlate extends HTMLElement {
-      constructor() {
-        super();
-        this._lastScore = null;
-        this._lastLogoUrl = '';
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              min-width: 268px;
-              position: relative;
-              user-select: none;
-            }
-            .plate {
-              position: relative;
-              display: grid;
-              grid-template-columns: 6px 46px 1fr auto;
-              align-items: stretch;
-              height: 58px;
-              background: linear-gradient(180deg, rgba(17, 24, 39, 0.94) 0%, rgba(9, 13, 22, 0.96) 100%);
-              border-right: 1px solid rgba(255, 255, 255, 0.08);
-              overflow: hidden;
-            }
-            :host([side="home"]) .plate {
-              grid-template-columns: auto 1fr 46px 6px;
-              border-right: none;
-              border-left: 1px solid rgba(255, 255, 255, 0.08);
-            }
-            .accent-bar {
-              background: var(--team-color, #334155);
-              box-shadow: 0 0 14px var(--team-color, #334155);
-            }
-            .logo-slot {
-              position: relative;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              padding: 7px;
-              background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25));
-              border-right: 1px solid rgba(255, 255, 255, 0.06);
-              overflow: hidden;
-            }
-            :host([side="home"]) .logo-slot {
-              border-right: none;
-              border-left: 1px solid rgba(255, 255, 255, 0.06);
-            }
-            .logo-img {
-              width: 100%;
-              height: 100%;
-              object-fit: contain;
-              filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
-            }
-            .logo-img.hidden {
-              display: none;
-            }
-            .logo-fallback {
-              width: 100%;
-              height: 100%;
-              border-radius: 5px;
-              background: var(--team-color, #334155);
-              border: 1px solid rgba(255, 255, 255, 0.24);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-family: 'Oswald', 'Inter', sans-serif;
-              font-size: 13px;
-              font-weight: 700;
-              letter-spacing: 0.02em;
-              color: #ffffff;
-              text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-              box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-            }
-            .logo-fallback.hidden {
-              display: none;
-            }
-            .info {
-              display: flex;
-              flex-direction: column;
-              justify-content: center;
-              padding: 0 12px;
-              gap: 3px;
-            }
-            :host([side="home"]) .info {
-              align-items: flex-end;
-            }
-            .top-line {
-              display: flex;
-              align-items: center;
-              gap: 7px;
-            }
-            :host([side="home"]) .top-line {
-              flex-direction: row-reverse;
-            }
-            .team-code {
-              font-family: 'Oswald', 'Inter', sans-serif;
-              font-size: 23px;
-              font-weight: 700;
-              letter-spacing: 0.04em;
-              line-height: 1;
-              color: #f8fafc;
-            }
-            .bonus-badge {
-              display: none;
-              padding: 2px 5px;
-              border-radius: 3px;
-              background: #fbbf24;
-              color: #0f172a;
-              font-size: 9px;
-              font-weight: 800;
-              letter-spacing: 0.06em;
-              text-transform: uppercase;
-              line-height: 1;
-            }
-            .bonus-badge.show {
-              display: inline-block;
-            }
-            .meta-line {
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              font-size: 10px;
-              font-weight: 600;
-              letter-spacing: 0.04em;
-              color: #94a3b8;
-              text-transform: uppercase;
-            }
-            :host([side="home"]) .meta-line {
-              flex-direction: row-reverse;
-            }
-            .timeouts {
-              display: inline-flex;
-              gap: 3px;
-            }
-            .pip {
-              width: 11px;
-              height: 4px;
-              border-radius: 1px;
-              background: rgba(255, 255, 255, 0.14);
-              transition: background 0.2s ease, box-shadow 0.2s ease;
-            }
-            .pip.on {
-              background: #f8fafc;
-              box-shadow: 0 0 6px rgba(248, 250, 252, 0.55);
-            }
-            .score-box {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-width: 72px;
-              padding: 0 12px;
-              background: rgba(255, 255, 255, 0.03);
-              font-family: 'Oswald', 'Inter', sans-serif;
-              font-size: 34px;
-              font-weight: 700;
-              font-variant-numeric: tabular-nums;
-              letter-spacing: 0.01em;
-              color: #ffffff;
-              line-height: 1;
-              transition: background 0.25s ease;
-            }
-            .score-box.bump {
-              animation: scoreBump 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-            }
-            @keyframes scoreBump {
-              0% {
-                transform: scale(1);
-                background: rgba(251, 191, 36, 0.38);
-                color: #fef08a;
-              }
-              40% {
-                transform: scale(1.16);
-                background: rgba(251, 191, 36, 0.22);
-              }
-              100% {
-                transform: scale(1);
-                background: rgba(255, 255, 255, 0.03);
-                color: #ffffff;
-              }
-            }
-          </style>
-          <div class="plate">
-            <div class="accent-bar" id="barLeft"></div>
-            <div class="logo-slot" id="logoSlot">
-              <img class="logo-img hidden" id="logoImg" alt="" />
-              <div class="logo-fallback" id="logoFallback">AWY</div>
-            </div>
-            <div class="info">
-              <div class="top-line">
-                <span class="team-code" id="teamCode">AWY</span>
-                <possession-indicator id="poss"></possession-indicator>
-                <span class="bonus-badge" id="bonusBadge">BONUS</span>
-              </div>
-              <div class="meta-line">
-                <span id="record">0-0</span>
-                <span id="fouls">F:0</span>
-                <div class="timeouts" id="timeouts"></div>
-              </div>
-            </div>
-            <div class="score-box" id="scoreBox">0</div>
-          </div>
-        `;
-
-        // Re-order grid DOM for home side symmetry
-        this._plate = this.shadowRoot.querySelector('.plate');
-        this._bar = this.shadowRoot.getElementById('barLeft');
-        this._logoSlot = this.shadowRoot.getElementById('logoSlot');
-        this._logoImg = this.shadowRoot.getElementById('logoImg');
-        this._logoFallback = this.shadowRoot.getElementById('logoFallback');
-        this._info = this.shadowRoot.querySelector('.info');
-        this._scoreBox = this.shadowRoot.getElementById('scoreBox');
-        this._teamCode = this.shadowRoot.getElementById('teamCode');
-        this._record = this.shadowRoot.getElementById('record');
-        this._fouls = this.shadowRoot.getElementById('fouls');
-        this._bonusBadge = this.shadowRoot.getElementById('bonusBadge');
-        this._timeouts = this.shadowRoot.getElementById('timeouts');
-        this._poss = this.shadowRoot.getElementById('poss');
-
-        // Graceful fallback if logo URL fails to load in OBS
-        this._logoImg.addEventListener('error', () => {
-          this._logoImg.classList.add('hidden');
-          this._logoFallback.classList.remove('hidden');
-        });
-        this._logoImg.addEventListener('load', () => {
-          if (this._logoImg.getAttribute('src')) {
-            this._logoImg.classList.remove('hidden');
-            this._logoFallback.classList.add('hidden');
-          }
-        });
-      }
-
-      connectedCallback() {
-        if (this.getAttribute('side') === 'home') {
-          this._plate.innerHTML = '';
-          this._plate.append(this._scoreBox, this._info, this._logoSlot, this._bar);
-        }
-      }
-
-      update(team, hasPossession, side) {
-        this.style.setProperty('--team-color', team.color);
-        this._teamCode.textContent = team.code;
-        this._logoFallback.textContent = String(team.code || '').slice(0, 3);
-        this._record.textContent = team.record || '';
-        this._fouls.textContent = `F:${team.fouls}`;
-        this._bonusBadge.classList.toggle('show', Boolean(team.bonus));
-        this._poss.setState(hasPossession, side === 'away' ? 'left' : 'right');
-
-        // Update logo image with safe fallback
-        const logoUrl = (team.logo || '').trim();
-        if (logoUrl !== this._lastLogoUrl) {
-          this._lastLogoUrl = logoUrl;
-          if (logoUrl) {
-            this._logoImg.src = logoUrl;
-          } else {
-            this._logoImg.removeAttribute('src');
-            this._logoImg.classList.add('hidden');
-            this._logoFallback.classList.remove('hidden');
-          }
-        }
-
-        // Timeout pips
-        const total = Math.max(1, team.maxTimeouts || 4);
-        if (this._timeouts.children.length !== total) {
-          this._timeouts.innerHTML = '';
-          for (let i = 0; i < total; i++) {
-            const pip = document.createElement('span');
-            pip.className = 'pip';
-            this._timeouts.appendChild(pip);
-          }
-        }
-        Array.from(this._timeouts.children).forEach((pip, idx) => {
-          pip.classList.toggle('on', idx < team.timeouts);
-        });
-
-        // Score bump animation when value changes
-        if (this._lastScore !== null && this._lastScore !== team.score) {
-          this._scoreBox.classList.remove('bump');
-          void this._scoreBox.offsetWidth; // trigger reflow
-          this._scoreBox.classList.add('bump');
-        }
-        this._scoreBox.textContent = String(team.score);
-        this._lastScore = team.score;
-      }
-    }
-    customElements.define('team-plate', TeamPlate);
-
-    /**
-     * =========================================================================
-     * 5. WEB COMPONENT: <game-clock-box>
-     * =========================================================================
-     * Displays quarter/period, main game clock, and shot clock (red under 5s).
-     */
-    class GameClockBox extends HTMLElement {
-      constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        this.shadowRoot.innerHTML = `
-          <style>
-            :host {
-              display: block;
-              min-width: 118px;
-              user-select: none;
-            }
-            .clock-wrap {
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              height: 58px;
-              padding: 0 12px;
-              background: linear-gradient(180deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.96) 100%);
-              gap: 3px;
-            }
-            .top-row {
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              line-height: 1;
-            }
-            .quarter {
-              font-family: 'Inter', sans-serif;
-              font-size: 11px;
-              font-weight: 800;
-              letter-spacing: 0.08em;
-              color: #cbd5e1;
-              text-transform: uppercase;
-            }
-            .shot-clock {
-              padding: 2px 6px;
-              border-radius: 3px;
-              background: rgba(255, 255, 255, 0.1);
-              color: #f8fafc;
-              font-family: 'Oswald', 'Inter', sans-serif;
-              font-size: 12px;
-              font-weight: 700;
-              font-variant-numeric: tabular-nums;
-              letter-spacing: 0.04em;
-              transition: background 0.2s ease, color 0.2s ease;
-            }
-            .shot-clock.urgent {
-              background: #dc2626;
-              color: #ffffff;
-              box-shadow: 0 0 10px rgba(220, 38, 38, 0.7);
-            }
-            .main-clock {
-              font-family: 'Oswald', 'Inter', sans-serif;
-              font-size: 24px;
-              font-weight: 700;
-              font-variant-numeric: tabular-nums;
-              letter-spacing: 0.04em;
-              color: #f8fafc;
-              line-height: 1;
-            }
-          </style>
-          <div class="clock-wrap">
-            <div class="top-row">
-              <span class="quarter" id="quarter">1ST</span>
-              <span class="shot-clock" id="shotClock">24</span>
-            </div>
-            <div class="main-clock" id="mainClock">12:00</div>
-          </div>
-        `;
-        this._quarter = this.shadowRoot.getElementById('quarter');
-        this._shotClock = this.shadowRoot.getElementById('shotClock');
-        this._mainClock = this.shadowRoot.getElementById('mainClock');
-      }
-
-      update(quarter, gameClock, shotClock) {
-        this._quarter.textContent = quarter;
-        this._mainClock.textContent = gameClock;
-        const sc = Math.max(0, Math.floor(Number(shotClock)));
-        this._shotClock.textContent = String(sc).padStart(sc < 10 ? 1 : 2, '0');
-        this._shotClock.classList.toggle('urgent', sc <= 5);
-      }
-    }
-    customElements.define('game-clock-box', GameClockBox);
-
-    /**
-     * =========================================================================
-     * 6. WEB COMPONENT: <status-ticker>
-     * =========================================================================
-     * Optional lower broadcast flag for "TIMEOUT", "CHALLENGE", "BONUS", etc.
-     */
+    /* --- <status-ticker> --- */
     class StatusTicker extends HTMLElement {
       constructor() {
         super();
@@ -1173,66 +580,385 @@
         this.shadowRoot.innerHTML = `
           <style>
             :host {
-              display: flex;
-              justify-content: center;
-              overflow: hidden;
-              max-height: 0;
+              display: block;
+              position: absolute;
+              left: 50%;
+              bottom: 100%;
+              transform: translateX(-50%) translateY(6px);
               opacity: 0;
-              transform: translateY(-6px);
-              transition: max-height 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+              pointer-events: none;
+              transition: opacity 0.25s ease, transform 0.25s ease;
+              z-index: 2;
             }
-            :host([open]) {
-              max-height: 30px;
+            :host([visible]) {
               opacity: 1;
-              transform: translateY(0);
+              transform: translateX(-50%) translateY(0);
             }
-            .ticker {
-              display: inline-flex;
-              align-items: center;
-              gap: 8px;
-              padding: 4px 16px;
-              background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
-              border: 1px solid rgba(255, 255, 255, 0.14);
-              border-top: none;
-              border-bottom-left-radius: 7px;
-              border-bottom-right-radius: 7px;
-              font-family: 'Inter', sans-serif;
-              font-size: 10px;
+            .pill {
+              background: linear-gradient(90deg, #b91c1c, #ef4444, #b91c1c);
+              color: #ffffff;
+              font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+              font-size: 11px;
               font-weight: 800;
-              letter-spacing: 0.12em;
+              letter-spacing: 0.14em;
               text-transform: uppercase;
-              color: #fbbf24;
-              box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-            }
-            .dot {
-              width: 5px;
-              height: 5px;
-              border-radius: 50%;
-              background: #fbbf24;
+              padding: 4px 18px;
+              border-radius: 6px 6px 0 0;
+              box-shadow: 0 -4px 16px rgba(239, 68, 68, 0.45);
+              white-space: nowrap;
             }
           </style>
-          <div class="ticker">
-            <span class="dot"></span>
-            <span id="msg"></span>
-          </div>
+          <div class="pill" id="text"></div>
         `;
-        this._msg = this.shadowRoot.getElementById('msg');
       }
 
-      update(message) {
-        const clean = (message || '').trim();
-        this._msg.textContent = clean;
-        if (clean) this.setAttribute('open', '');
-        else this.removeAttribute('open');
+      setText(text) {
+        const clean = String(text || '').trim();
+        this.shadowRoot.getElementById('text').textContent = clean;
+        if (clean) this.setAttribute('visible', '');
+        else this.removeAttribute('visible');
       }
     }
     customElements.define('status-ticker', StatusTicker);
 
-    /**
-     * =========================================================================
-     * 7. WEB COMPONENT: <basketball-scorebug> (Root Coordinator)
-     * =========================================================================
-     */
+    /* --- <team-plate> --- */
+    class TeamPlate extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: flex;
+              align-items: stretch;
+              height: 62px;
+              position: relative;
+              font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+            }
+            .plate {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+              background: linear-gradient(180deg, #171c26 0%, #0d1118 100%);
+              padding: 0 12px 0 0;
+              min-width: 248px;
+              position: relative;
+              overflow: hidden;
+            }
+            :host([side="home"]) .plate {
+              flex-direction: row-reverse;
+              padding: 0 0 0 12px;
+            }
+            .color-accent {
+              position: absolute;
+              inset: 0;
+              background: linear-gradient(90deg, var(--team-color, #00693E) 0%, transparent 45%);
+              opacity: 0.28;
+              pointer-events: none;
+            }
+            :host([side="home"]) .color-accent {
+              background: linear-gradient(270deg, var(--team-color, #00693E) 0%, transparent 45%);
+            }
+            .logo-box {
+              width: 58px;
+              height: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              background: var(--team-color, #1e293b);
+              position: relative;
+              z-index: 1;
+              flex-shrink: 0;
+              clip-path: polygon(0 0, 100% 0, 88% 100%, 0% 100%);
+            }
+            :host([side="home"]) .logo-box {
+              clip-path: polygon(12% 0, 100% 0, 100% 100%, 0% 100%);
+            }
+            .logo-img {
+              width: 38px;
+              height: 38px;
+              object-fit: contain;
+              filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+            }
+            .logo-fallback {
+              font-size: 13px;
+              font-weight: 900;
+              letter-spacing: 0.04em;
+              color: #ffffff;
+              text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+            }
+            .info {
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              flex: 1;
+              min-width: 0;
+              z-index: 1;
+              gap: 3px;
+            }
+            :host([side="home"]) .info {
+              align-items: flex-end;
+            }
+            .name-row {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+            }
+            :host([side="home"]) .name-row {
+              flex-direction: row-reverse;
+            }
+            .abbr {
+              font-size: 20px;
+              font-weight: 900;
+              letter-spacing: 0.03em;
+              color: #ffffff;
+              line-height: 1;
+              white-space: nowrap;
+            }
+            .bonus-pill {
+              display: none;
+              font-size: 9px;
+              font-weight: 800;
+              letter-spacing: 0.06em;
+              color: #0b0e14;
+              background: #fbbf24;
+              padding: 2px 5px;
+              border-radius: 3px;
+              line-height: 1;
+            }
+            .bonus-pill.visible {
+              display: inline-block;
+            }
+            .meta-row {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            }
+            :host([side="home"]) .meta-row {
+              flex-direction: row-reverse;
+            }
+            .timeouts {
+              display: flex;
+              align-items: center;
+              gap: 4px;
+            }
+            .to-pip {
+              width: 14px;
+              height: 4px;
+              border-radius: 1px;
+              background: rgba(255, 255, 255, 0.16);
+              transition: background 0.2s ease, box-shadow 0.2s ease;
+            }
+            .to-pip.active {
+              background: #fbbf24;
+              box-shadow: 0 0 6px rgba(251, 191, 36, 0.55);
+            }
+            .fouls {
+              font-size: 10px;
+              font-weight: 700;
+              color: #94a3b8;
+              letter-spacing: 0.04em;
+            }
+            .score-wrap {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+              z-index: 1;
+            }
+            :host([side="home"]) .score-wrap {
+              flex-direction: row-reverse;
+            }
+            .score {
+              font-family: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+              font-size: 32px;
+              font-weight: 900;
+              color: #ffffff;
+              min-width: 50px;
+              text-align: right;
+              font-variant-numeric: tabular-nums;
+              line-height: 1;
+            }
+            :host([side="home"]) .score {
+              text-align: left;
+            }
+          </style>
+          <div class="plate">
+            <div class="color-accent"></div>
+            <div class="logo-box">
+              <img class="logo-img" id="logoImg" alt="" />
+              <span class="logo-fallback" id="logoFallback" style="display:none;"></span>
+            </div>
+            <div class="info">
+              <div class="name-row">
+                <span class="abbr" id="abbr">TEAM</span>
+                <span class="bonus-pill" id="bonus">BONUS</span>
+              </div>
+              <div class="meta-row">
+                <div class="timeouts" id="timeouts"></div>
+                <span class="fouls" id="fouls">F:0</span>
+              </div>
+            </div>
+            <div class="score-wrap">
+              <possession-indicator id="poss"></possession-indicator>
+              <span class="score" id="score">0</span>
+            </div>
+          </div>
+        `;
+
+        const img = this.shadowRoot.getElementById('logoImg');
+        const fallback = this.shadowRoot.getElementById('logoFallback');
+        img.addEventListener('error', () => {
+          img.style.display = 'none';
+          fallback.style.display = 'inline-block';
+        });
+      }
+
+      update(teamData) {
+        const side = this.getAttribute('side') || 'away';
+        this.style.setProperty('--team-color', teamData.color || '#334155');
+
+        this.shadowRoot.getElementById('abbr').textContent = teamData.abbr || 'TEAM';
+        this.shadowRoot.getElementById('score').textContent = String(teamData.score ?? 0);
+        this.shadowRoot.getElementById('fouls').textContent = `F:${teamData.fouls ?? 0}`;
+
+        // Logo with graceful monogram fallback
+        const img = this.shadowRoot.getElementById('logoImg');
+        const fallback = this.shadowRoot.getElementById('logoFallback');
+        fallback.textContent = (teamData.abbr || 'TM').slice(0, 4);
+
+        if (teamData.logo) {
+          if (img.getAttribute('src') !== teamData.logo) {
+            img.style.display = 'block';
+            fallback.style.display = 'none';
+            img.src = teamData.logo;
+            img.alt = teamData.name || teamData.abbr || '';
+          }
+        } else {
+          img.style.display = 'none';
+          fallback.style.display = 'inline-block';
+        }
+
+        // Bonus pill
+        const bonusEl = this.shadowRoot.getElementById('bonus');
+        if (teamData.bonus) {
+          bonusEl.textContent = teamData.bonus;
+          bonusEl.classList.add('visible');
+        } else {
+          bonusEl.classList.remove('visible');
+        }
+
+        // Possession indicator
+        const possEl = this.shadowRoot.getElementById('poss');
+        possEl.setAttribute('direction', side === 'home' ? 'left' : 'right');
+        if (teamData.possession) possEl.setAttribute('active', '');
+        else possEl.removeAttribute('active');
+
+        // Timeout pips
+        const maxTO = Math.max(1, teamData.maxTimeouts || 4);
+        const leftTO = Math.max(0, Math.min(maxTO, teamData.timeouts ?? 0));
+        const toWrap = this.shadowRoot.getElementById('timeouts');
+        if (toWrap.children.length !== maxTO) {
+          toWrap.innerHTML = Array.from({ length: maxTO }, () => '<span class="to-pip"></span>').join('');
+        }
+        Array.from(toWrap.children).forEach((pip, idx) => {
+          pip.classList.toggle('active', idx < leftTO);
+        });
+      }
+    }
+    customElements.define('team-plate', TeamPlate);
+
+    /* --- <game-clock-box> --- */
+    class GameClockBox extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        this.shadowRoot.innerHTML = `
+          <style>
+            :host {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              height: 62px;
+              background: linear-gradient(180deg, #1f2633 0%, #10151f 100%);
+              border-left: 1px solid rgba(255, 255, 255, 0.12);
+              border-right: 1px solid rgba(255, 255, 255, 0.12);
+              padding: 0 14px;
+              gap: 12px;
+              font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+            }
+            .period-block {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              min-width: 40px;
+            }
+            .period {
+              font-size: 16px;
+              font-weight: 900;
+              letter-spacing: 0.04em;
+              color: #f8fafc;
+              line-height: 1;
+            }
+            .game-clock {
+              font-family: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+              font-size: 24px;
+              font-weight: 800;
+              color: #f8fafc;
+              min-width: 78px;
+              text-align: center;
+              font-variant-numeric: tabular-nums;
+              line-height: 1;
+            }
+            .shot-clock {
+              font-family: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+              font-size: 18px;
+              font-weight: 900;
+              color: #fbbf24;
+              background: rgba(0, 0, 0, 0.45);
+              border: 1px solid rgba(251, 191, 36, 0.35);
+              border-radius: 5px;
+              padding: 4px 7px;
+              min-width: 38px;
+              text-align: center;
+              font-variant-numeric: tabular-nums;
+              line-height: 1;
+            }
+            .shot-clock.low {
+              color: #ffffff;
+              background: #dc2626;
+              border-color: #f87171;
+            }
+            .shot-clock.empty {
+              visibility: hidden;
+            }
+          </style>
+          <div class="period-block">
+            <span class="period" id="period">1ST</span>
+          </div>
+          <div class="game-clock" id="gameClock">20:00</div>
+          <div class="shot-clock" id="shotClock">30</div>
+        `;
+      }
+
+      update(clockData) {
+        this.shadowRoot.getElementById('period').textContent = clockData.period || '1ST';
+        this.shadowRoot.getElementById('gameClock').textContent = clockData.time || '0:00';
+
+        const shotEl = this.shadowRoot.getElementById('shotClock');
+        const rawShot = String(clockData.shotClock ?? '').trim();
+        if (!rawShot) {
+          shotEl.classList.add('empty');
+        } else {
+          shotEl.classList.remove('empty');
+          shotEl.textContent = rawShot;
+          const num = parseInt(rawShot, 10);
+          shotEl.classList.toggle('low', Number.isFinite(num) && num <= 5);
+        }
+      }
+    }
+    customElements.define('game-clock-box', GameClockBox);
+
+    /* --- <basketball-scorebug> --- */
     class BasketballScorebug extends HTMLElement {
       constructor() {
         super();
@@ -1240,89 +966,68 @@
         this.shadowRoot.innerHTML = `
           <style>
             :host {
-              display: block;
-              transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
-              transform: translateY(0);
-              opacity: 1;
-            }
-            :host(.hidden-bug) {
-              transform: translateY(110px);
-              opacity: 0;
+              display: inline-block;
+              position: relative;
             }
             .bug-shell {
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
-            }
-            .bug-bar {
-              display: flex;
+              display: inline-flex;
               align-items: stretch;
               border-radius: 10px;
               overflow: hidden;
-              border: 1px solid rgba(255, 255, 255, 0.14);
-              background: rgba(2, 6, 23, 0.92);
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              box-shadow:
+                0 14px 36px rgba(0, 0, 0, 0.65),
+                0 0 0 1px rgba(0, 0, 0, 0.6);
+              background: #0d1118;
             }
           </style>
+          <status-ticker id="ticker"></status-ticker>
           <div class="bug-shell">
-            <div class="bug-bar">
-              <team-plate id="awayPlate" side="away"></team-plate>
-              <game-clock-box id="clockBox"></game-clock-box>
-              <team-plate id="homePlate" side="home"></team-plate>
-            </div>
-            <status-ticker id="ticker"></status-ticker>
+            <team-plate side="away" id="awayPlate"></team-plate>
+            <game-clock-box id="clockBox"></game-clock-box>
+            <team-plate side="home" id="homePlate"></team-plate>
           </div>
         `;
-        this._awayPlate = this.shadowRoot.getElementById('awayPlate');
-        this._homePlate = this.shadowRoot.getElementById('homePlate');
-        this._clockBox = this.shadowRoot.getElementById('clockBox');
-        this._ticker = this.shadowRoot.getElementById('ticker');
       }
 
       setGameData(data) {
-        this.classList.toggle('hidden-bug', !data.visible);
-        this._awayPlate.update(data.away, data.possession === 'away', 'away');
-        this._homePlate.update(data.home, data.possession === 'home', 'home');
-        this._clockBox.update(data.quarter, data.gameClock, data.shotClock);
-        this._ticker.update(data.ticker);
+        this.shadowRoot.getElementById('awayPlate').update(data.away);
+        this.shadowRoot.getElementById('homePlate').update(data.home);
+        this.shadowRoot.getElementById('clockBox').update(data.clock);
+        this.shadowRoot.getElementById('ticker').setText(data.statusText);
       }
     }
     customElements.define('basketball-scorebug', BasketballScorebug);
 
-    /**
-     * =========================================================================
-     * 8. BOOTSTRAP, LIVE POLLING & CONTROL DECK
-     * =========================================================================
-     */
-    const params = urlParams;
-    const isObsMode = params.get('obs') === 'true';
-
+    /*************************************************************************
+     * 6. INITIALIZATION, POLLING & CONTROL DECK
+     *************************************************************************/
     const scorebugEl = document.getElementById('scorebug');
-    const drawerEl = document.getElementById('controlDrawer');
-    const drawerToggleBtn = document.getElementById('drawerToggle');
-    const closeDrawerBtn = document.getElementById('closeDrawerBtn');
-    const feedDot = document.getElementById('feedDot');
-    const feedStatusText = document.getElementById('feedStatusText');
-    const jsonEditor = document.getElementById('jsonEditor');
-    const jsonStatus = document.getElementById('jsonStatus');
-    const formatBadge = document.getElementById('formatBadge');
-    const fmtQuartersBtn = document.getElementById('fmtQuartersBtn');
-    const fmtHalvesBtn = document.getElementById('fmtHalvesBtn');
+    const controlDeck = document.getElementById('controlDeck');
+    const feedStatusBadge = document.getElementById('feedStatusBadge');
+    const btnHalves = document.getElementById('btnHalves');
+    const btnQuarters = document.getElementById('btnQuarters');
     const awayTeamSelect = document.getElementById('awayTeamSelect');
     const homeTeamSelect = document.getElementById('homeTeamSelect');
+    const scaleSlider = document.getElementById('scaleSlider');
+    const scaleValue = document.getElementById('scaleValue');
 
-    let currentRawJson = JSON.parse(JSON.stringify(SAMPLE_RAW_JSON));
-    let usingExternalFeed = false;
-    let manualOverride = false;
-    let clockTimer = null;
+    let latestRawJson = sampleDaktronicsData;
 
-    if (isObsMode) {
-      document.body.className = 'obs-mode bg-transparent';
+    function applyScale(scale) {
+      BUG_SCALE = Math.min(3.0, Math.max(0.25, scale));
+      document.documentElement.style.setProperty('--bug-scale', String(BUG_SCALE));
+      scaleSlider.value = String(Math.min(2.0, Math.max(0.5, BUG_SCALE)));
+      scaleValue.textContent = BUG_SCALE.toFixed(2);
     }
 
-    // Populate Team Registry Dropdowns
+    function updateFormatButtons() {
+      btnHalves.classList.toggle('active', activeFormatMode === 'halves');
+      btnQuarters.classList.toggle('active', activeFormatMode === 'quarters');
+    }
+
     function populateTeamDropdowns() {
-      const optionsHtml = [`<option value="">JSON Default</option>`]
+      const optionsHtml = ['<option value="">Auto (from JSON)</option>']
         .concat(
           Object.keys(TEAM_REGISTRY).map((key) => {
             const t = TEAM_REGISTRY[key];
@@ -1336,205 +1041,106 @@
       homeTeamSelect.value = homeRegistryOverride || '';
     }
 
-    function syncFormatUI() {
-      formatBadge.textContent = activeFormatMode.toUpperCase();
-      fmtQuartersBtn.classList.toggle('active', activeFormatMode === 'quarters');
-      fmtHalvesBtn.classList.toggle('active', activeFormatMode === 'halves');
+    function renderFromRaw(rawJson) {
+      latestRawJson = rawJson;
+      scorebugEl.setGameData(mapGameData(rawJson));
     }
 
-    function renderFromRaw(raw, syncEditor = true) {
-      currentRawJson = raw;
-      const mapped = mapGameData(raw);
-      scorebugEl.setGameData(mapped);
-      if (syncEditor) {
-        jsonEditor.value = JSON.stringify(raw, null, 2);
-      }
-      syncFormatUI();
-      document.getElementById('toggleBugBtn').textContent = mapped.visible ? 'Hide Bug' : 'Show Bug';
-      document.getElementById('toggleClockBtn').textContent = mapped.clockRunning ? 'Pause Clock' : 'Start Clock';
-    }
-
-    // Format toggle & Team dropdown listeners
-    fmtQuartersBtn.addEventListener('click', () => {
-      activeFormatMode = 'quarters';
-      renderFromRaw(currentRawJson, false);
-    });
-    fmtHalvesBtn.addEventListener('click', () => {
-      activeFormatMode = 'halves';
-      renderFromRaw(currentRawJson, false);
-    });
-    awayTeamSelect.addEventListener('change', (e) => {
-      awayRegistryOverride = e.target.value || null;
-      renderFromRaw(currentRawJson, false);
-    });
-    homeTeamSelect.addEventListener('change', (e) => {
-      homeRegistryOverride = e.target.value || null;
-      renderFromRaw(currentRawJson, false);
-    });
-
-    async function fetchExternalJson() {
-      if (manualOverride) return;
+    async function pollData() {
       try {
-        const res = await fetch(`${DATA_SOURCE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        usingExternalFeed = true;
-        feedDot.classList.remove('fallback');
-        feedStatusText.textContent = `Source: Live (${DATA_SOURCE_URL})`;
-        renderFromRaw(json, false);
-      } catch (_err) {
-        if (!usingExternalFeed) {
-          feedDot.classList.add('fallback');
-          feedStatusText.textContent = 'Source: Built-in Sample Data';
-        }
-      }
-    }
-
-    // Clock simulation helpers
-    function decrementGameClockStr(str) {
-      const parts = String(str).split(':');
-      if (parts.length !== 2) return str;
-      let total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-      total = Math.max(0, total - 1);
-      const m = Math.floor(total / 60);
-      const s = total % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
-    }
-
-    function setClockRunning(run) {
-      currentRawJson.clock.running = run;
-      if (clockTimer) {
-        clearInterval(clockTimer);
-        clockTimer = null;
-      }
-      if (run) {
-        manualOverride = true;
-        clockTimer = setInterval(() => {
-          currentRawJson.clock.gameClock = decrementGameClockStr(currentRawJson.clock.gameClock);
-          currentRawJson.clock.shotClock = Math.max(0, Number(currentRawJson.clock.shotClock) - 1);
-          renderFromRaw(currentRawJson, true);
-        }, 1000);
-      }
-      renderFromRaw(currentRawJson, true);
-    }
-
-    // Drawer Toggle & Keyboard Shortcut (H)
-    function toggleDrawer() {
-      if (isObsMode) return;
-      drawerEl.classList.toggle('collapsed');
-    }
-    drawerToggleBtn.addEventListener('click', toggleDrawer);
-    closeDrawerBtn.addEventListener('click', () => drawerEl.classList.add('collapsed'));
-    window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-      if (e.key.toLowerCase() === 'h') toggleDrawer();
-    });
-
-    // Background mode buttons
-    document.querySelectorAll('[data-bg]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.body.className = btn.dataset.bg;
-        document.querySelectorAll('[data-bg]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-    });
-
-    // Action buttons
-    document.getElementById('toggleBugBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.meta.visible = !currentRawJson.meta.visible;
-      renderFromRaw(currentRawJson);
-    });
-
-    document.getElementById('togglePossBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.possession = currentRawJson.possession === 'home' ? 'away' : 'home';
-      renderFromRaw(currentRawJson);
-    });
-
-    document.getElementById('toggleBonusAwayBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.away.bonus = !currentRawJson.away.bonus;
-      renderFromRaw(currentRawJson);
-    });
-
-    document.getElementById('toggleBonusHomeBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.home.bonus = !currentRawJson.home.bonus;
-      renderFromRaw(currentRawJson);
-    });
-
-    document.querySelectorAll('[data-ticker]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        manualOverride = true;
-        currentRawJson.meta.ticker = btn.dataset.ticker;
-        renderFromRaw(currentRawJson);
-      });
-    });
-
-    document.getElementById('toggleClockBtn').addEventListener('click', () => {
-      setClockRunning(!currentRawJson.clock.running);
-    });
-
-    const QUARTERS = ['1ST', '2ND', '3RD', '4TH', 'OT', '2OT'];
-    const HALVES = ['1ST', '2ND', 'OT', '2OT'];
-    document.getElementById('nextQuarterBtn').addEventListener('click', () => {
-      manualOverride = true;
-      const seq = activeFormatMode === 'halves' ? HALVES : QUARTERS;
-      const cur = String(currentRawJson.clock.quarter || '1ST').replace(' HALF', '');
-      const idx = seq.indexOf(cur);
-      currentRawJson.clock.quarter = seq[(idx + 1) % seq.length];
-      renderFromRaw(currentRawJson);
-    });
-
-    document.getElementById('shotSubBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.clock.shotClock = Math.max(0, Number(currentRawJson.clock.shotClock) - 1);
-      renderFromRaw(currentRawJson);
-    });
-
-    document.getElementById('shotResetBtn').addEventListener('click', () => {
-      manualOverride = true;
-      currentRawJson.clock.shotClock = 24;
-      renderFromRaw(currentRawJson);
-    });
-
-    document.querySelectorAll('[data-score]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        manualOverride = true;
-        const [team, pts] = btn.dataset.score.split(':');
-        currentRawJson[team].score = Number(currentRawJson[team].score) + Number(pts);
-        renderFromRaw(currentRawJson);
-      });
-    });
-
-    // Live JSON Editor
-    document.getElementById('applyJsonBtn').addEventListener('click', () => {
-      try {
-        const parsed = JSON.parse(jsonEditor.value);
-        manualOverride = true;
-        renderFromRaw(parsed, false);
-        jsonStatus.textContent = 'Applied ✓';
-        jsonStatus.className = 'json-status ok';
+        feedStatusBadge.textContent = 'LIVE';
+        feedStatusBadge.classList.remove('fallback');
+        renderFromRaw(json);
       } catch (err) {
-        jsonStatus.textContent = err.message;
-        jsonStatus.className = 'json-status err';
+        feedStatusBadge.textContent = 'SAMPLE';
+        feedStatusBadge.classList.add('fallback');
+        renderFromRaw(sampleDaktronicsData);
+      }
+    }
+
+    // OBS mode vs. Preview mode
+    if (IS_OBS_MODE) {
+      controlDeck.classList.add('hidden');
+    } else {
+      document.body.classList.add('preview-mode');
+    }
+
+    // Keyboard shortcut: Press H to toggle Control Deck
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        controlDeck.classList.toggle('hidden');
       }
     });
 
-    document.getElementById('resetJsonBtn').addEventListener('click', () => {
-      manualOverride = false;
-      setClockRunning(false);
-      renderFromRaw(JSON.parse(JSON.stringify(SAMPLE_RAW_JSON)), true);
-      jsonStatus.textContent = 'Reset to Sample';
-      jsonStatus.className = 'json-status';
+    // Control Deck listeners
+    btnHalves.addEventListener('click', () => {
+      activeFormatMode = 'halves';
+      updateFormatButtons();
+      renderFromRaw(latestRawJson);
     });
 
-    // Initialize
-    populateTeamDropdowns();
-    renderFromRaw(currentRawJson, true);
-    fetchExternalJson();
-    setInterval(fetchExternalJson, POLL_INTERVAL_MS);
+    btnQuarters.addEventListener('click', () => {
+      activeFormatMode = 'quarters';
+      updateFormatButtons();
+      renderFromRaw(latestRawJson);
+    });
+
+    awayTeamSelect.addEventListener('change', (e) => {
+      awayRegistryOverride = e.target.value;
+      renderFromRaw(latestRawJson);
+    });
+
+    homeTeamSelect.addEventListener('change', (e) => {
+      homeRegistryOverride = e.target.value;
+      renderFromRaw(latestRawJson);
+    });
+
+    scaleSlider.addEventListener('input', (e) => {
+      applyScale(parseFloat(e.target.value));
+    });
+
+    document.getElementById('btnAwayScore').addEventListener('click', () => {
+      const next = toInt(sampleDaktronicsData["Guest Team Score"], 0) + 2;
+      sampleDaktronicsData["Guest Team Score"] = String(next);
+      renderFromRaw(sampleDaktronicsData);
+    });
+
+    document.getElementById('btnHomeScore').addEventListener('click', () => {
+      const next = toInt(sampleDaktronicsData["Home Team Score"], 0) + 2;
+      sampleDaktronicsData["Home Team Score"] = String(next);
+      renderFromRaw(sampleDaktronicsData);
+    });
+
+    document.getElementById('btnTogglePoss').addEventListener('click', () => {
+      const homeHas = isTruthyFlag(sampleDaktronicsData["Home Possession Indicator (' ' or '<')"]);
+      sampleDaktronicsData["Home Possession Indicator (' ' or '<')"] = homeHas ? '' : '<';
+      sampleDaktronicsData["Guest Possession Indicator (' ' or '>')"] = homeHas ? '>' : '';
+      renderFromRaw(sampleDaktronicsData);
+    });
+
+    document.getElementById('btnToggleBonus').addEventListener('click', () => {
+      const on = isTruthyFlag(sampleDaktronicsData["Home 1-on-1 Bonus Indicator (' ' or '<')"]);
+      sampleDaktronicsData["Home 1-on-1 Bonus Indicator (' ' or '<')"] = on ? '' : '<';
+      renderFromRaw(sampleDaktronicsData);
+    });
+
+    document.getElementById('btnToggleTO').addEventListener('click', () => {
+      const on = isTruthyFlag(sampleDaktronicsData["Home Time Out Indicator (' ' or '<')"]);
+      sampleDaktronicsData["Home Time Out Indicator (' ' or '<')"] = on ? '' : '<';
+      renderFromRaw(sampleDaktronicsData);
+    });
+
+    // Boot sequence
+    (async function init() {
+      applyScale(BUG_SCALE);
+      updateFormatButtons();
+      await loadSchoolsRegistry();
+      await pollData();
+      setInterval(pollData, POLL_INTERVAL_MS);
+    })();
   </script>
 </body>
 </html>
