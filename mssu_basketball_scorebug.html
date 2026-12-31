@@ -443,6 +443,88 @@
      * If `logo` is empty or fails to load, a clean SVG monogram renders automatically.
      */
     const TEAM_REGISTRY = {
+      UARK: {
+        name: "Arkansas–Fort Smith",
+        abbr: "UAFS",
+        color: "#002F6C",
+        logo: "https://themiaa.com/images/2026/8/25/UAFS_Lions.png?width=100&height=100"
+      },
+      UCM: {
+        name: "Central Missouri",
+        abbr: "UCM",
+        color: "#CF202E",
+        logo: "https://themiaa.com/images/logos/Central-Missouri.png?width=100&height=100"
+      },
+      UCO: {
+        name: "Central Oklahoma",
+        abbr: "UCO",
+        color: "#003087",
+        logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
+      },
+      ESU: {
+        name: "Emporia State",
+        abbr: "ESU",
+        color: "#000000",
+        logo: "https://themiaa.com/images/2021/2/3/Emporia_State_Power_E.png?width=100&height=100"
+      },
+      FHSU: {
+        name: "Fort Hays State",
+        abbr: "FHSU",
+        color: "#000000",
+        logo: "https://themiaa.com/images/2022/10/12/FHSU_TIGER.png?width=100&height=100"
+      },
+      MSSU: {
+        name: "Missouri Southern",
+        abbr: "MSSU",
+        color: "#00693E",
+        logo: "https://themiaa.com/images/2026/8/19/MSSU_Lions_no_TM.png?width=100&height=100"
+      },
+      MWSU: {
+        name: "Missouri Western",
+        abbr: "MWSU",
+        color: "#000000",
+        logo: "https://themiaa.com/images/2026/9/28/MoWest_Athletics_Griffon_Black.png?width=100&height=100"
+      },
+      UNK: {
+        name: "Nebraska Kearney",
+        abbr: "UNK",
+        color: "#0033A0",
+        logo: "https://themiaa.com/images/logos/Nebraska-Lopers_Logo.png?width=100&height=100"
+      },
+      NSU: {
+        name: "Northeastern State",
+        abbr: "NSU",
+        color: "#006341",
+        logo: "https://themiaa.com/images/2025/4/4/NSU_RiverHawks.png?width=100&height=100"
+      },
+      NWMS: {
+        name: "Northwest Missouri",
+        abbr: "NWMS",
+        color: "#006747",
+        logo: "https://themiaa.com/images/logos/Northwest-Missouri-State.png?width=100&height=100"
+      },
+      PSU: {
+        name: "Pittsburg State",
+        abbr: "PSU",
+        color: "#C8102E",
+        logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
+      },
+      RSU: {
+        name: "Rogers State",
+        abbr: "RSU",
+        color: "#002B5C",
+        logo: "https://themiaa.com/images/logos/Rogers_State.png?width=100&height=100"
+      },
+      WU: {
+        name: "Washburn",
+        abbr: "WU",
+        color: "#003865",
+        logo: "https://themiaa.com/images/2024/8/26/Washburn_Logo_2024.png?width=100&height=100"
+      }
+    };
+
+/*
+    const TEAM_REGISTRY = {
       MSSU: {
         name: "Missouri Southern",
         abbr: "MSSU",
@@ -455,17 +537,17 @@
         color: "#FFFF00",
         logo: "https://themiaa.com/images/logos/q1.png?width=100&height=100"
       },
-      KC: {
+      UCO: {
         name: "University of Central Oklahoma",
         abbr: "UCO",
-        color: "#0066CC",
+        color: "#003366",
         logo: "https://themiaa.com/images/logos/Central_Oklahoma.png?width=100&height=100"
       },
-      NWMS: {
-        name: "Northwest Missouri",
-        abbr: "NWMS",
-        color: "#006747",
-        logo: "./logos/nwms.png"
+      FHSU: {
+        name: "For Hayes State University",
+        abbr: "FHSU",
+        color: "#fdb913",
+        logo: "https://mssulions.com/images/logos/fhs.png?width=80&height=80&mode=max"
       },
       DUKE: {
         name: "Duke",
@@ -492,7 +574,7 @@
         logo: "./logos/lal.png"
       }
     };
-
+*/
     function parseFormatParam(val) {
       const clean = String(val || '').trim().toLowerCase();
       if (['halves', 'half', 'men', 'mbb'].includes(clean)) return 'halves';
@@ -600,37 +682,39 @@
         ? homeReg.abbr
         : String(home.code ?? homeReg?.abbr ?? 'HME').toUpperCase();
 
+      d = safe;
+
       return {
         visible: meta.visible !== undefined ? Boolean(meta.visible) : true,
         ticker: typeof meta.ticker === 'string' ? meta.ticker : '',
         format: activeFormatMode,
-        quarter: formatPeriodLabel(clock.Period ?? clock.quarter ?? '1', activeFormatMode),
-        gameClock: String(clock.gameClock ?? '12:00'),
-        shotClock: Number.isFinite(Number(clock.shotClock)) ? Number(clock.shotClock) : 24,
+        quarter: formatPeriodLabel(safe.Period ?? clock.quarter ?? '1', activeFormatMode),
+        gameClock: String(safe["Main Clock Time (mm:ss/ss.t )"] ?? '12:00'),
+        shotClock: Number.isFinite(Number(safe["Shot Clock - 2 Digit (SCBD)"])) ? Number(Number(safe["Shot Clock - 2 Digit (SCBD)"])) : 24,
         clockRunning: Boolean(clock.running),
         possession: clock.possession ?? safe.possession ?? null, // "away" | "home" | null
         away: {
           code: awayCode,
           name: String(awayRegistryOverride && awayReg ? awayReg.name : (away.name ?? awayReg?.name ?? '')),
           record: String(away.record ?? ''),
-          score: Number(away.score ?? 0),
+          score: Number(safe["Guest Team Score"] ?? 0),
           color: String(awayRegistryOverride && awayReg ? awayReg.color : (away.color ?? awayReg?.color ?? '#007A33')),
           logo: String(awayRegistryOverride && awayReg ? awayReg.logo : (away.logo ?? awayReg?.logo ?? '')),
-          timeouts: Math.max(0, Number(away.timeouts ?? 3)),
-          maxTimeouts: Math.max(1, Number(away.maxTimeouts ?? 4)),
-          fouls: Math.max(0, Number(away.fouls ?? 0)),
+          timeouts: Math.max(0, Number(safe["Guest Time Outs Left - Total"] ?? 3)),
+          maxTimeouts: Math.max(1, Number(4)),
+          fouls: Math.max(0, Number(safe["Guest Team Fouls"] ?? 0)),
           bonus: Boolean(away.bonus)
         },
         home: {
           code: homeCode,
           name: String(homeRegistryOverride && homeReg ? homeReg.name : (home.name ?? homeReg?.name ?? '')),
           record: String(home.record ?? ''),
-          score: Number(home.score ?? 0),
+          score: Number(safe["Home Team Score"] ?? 0),
           color: String(homeRegistryOverride && homeReg ? homeReg.color : (home.color ?? homeReg?.color ?? '#552583')),
           logo: String(homeRegistryOverride && homeReg ? homeReg.logo : (home.logo ?? homeReg?.logo ?? '')),
-          timeouts: Math.max(0, Number(home.timeouts ?? 3)),
-          maxTimeouts: Math.max(1, Number(home.maxTimeouts ?? 4)),
-          fouls: Math.max(0, Number(home.fouls ?? 0)),
+          timeouts: Math.max(0, Number(safe["Home Time Outs Left - Total"] ?? 3)),
+          maxTimeouts: Math.max(1, Number(4)),
+          fouls: Math.max(0, Number(safe["Home Team Fouls"] ?? 0)),
           bonus: Boolean(home.bonus)
         }
       };
